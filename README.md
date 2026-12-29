@@ -92,7 +92,7 @@ Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yam
 
 - **`lists/?id=…`** is the public page of a list. Bring! reads it, and people get a readable list with a button
   for Bring!.
-- **`admin/`** shows all current lists and API tokens. You can view and delete lists, create and revoke tokens.
+- **`admin/`** has a page for the current lists, one for the API tokens and one for settings.
 
 Both pages appear in English or German, depending on the browser.
 

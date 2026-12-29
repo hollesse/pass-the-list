@@ -29,7 +29,7 @@ final class AdminTest extends ServerTestCase
         self::assertFileDoesNotExist($this->data('account'));
 
         self::assertSame(303, $this->submit(['code' => strtoupper($this->code())] + self::LOGIN)['status']);
-        self::assertStringContainsString('API tokens', $this->open()['body']);
+        self::assertStringContainsString('Sign out', $this->open()['body']);
         self::assertFileDoesNotExist($this->data('setup-code'));
     }
 
@@ -114,13 +114,13 @@ final class AdminTest extends ServerTestCase
         $this->signUp();
         $first = $this->cookie;
         $this->submit(['action' => 'sign-out'] + $this->form());
-        self::assertStringNotContainsString('API tokens', $this->open()['body']);
+        self::assertStringNotContainsString('Sign out', $this->open()['body']);
         $this->cookie = $first;
-        self::assertStringNotContainsString('API tokens', $this->open()['body'], 'The session must end on the server');
+        self::assertStringNotContainsString('Sign out', $this->open()['body'], 'The session must end on the server');
 
         self::assertSame(303, $this->submit(self::LOGIN)['status']);
         self::assertNotSame($first, $this->cookie);
-        self::assertStringContainsString('API tokens', $this->open()['body']);
+        self::assertStringContainsString('Sign out', $this->open()['body']);
     }
 
     public function testProtectsTheSessionCookie(): void
@@ -140,7 +140,7 @@ final class AdminTest extends ServerTestCase
         $this->signUp();
         $change($this->data('account'), glob($this->data('session-*'))[0]);
 
-        self::assertStringNotContainsString('API tokens', $this->open()['body']);
+        self::assertStringNotContainsString('Sign out', $this->open()['body']);
     }
 
     public static function endedSessions(): array
@@ -161,7 +161,7 @@ final class AdminTest extends ServerTestCase
         $this->signUp();
         foreach ([str_repeat('a', 64), '../account', ''] as $id) {
             $this->cookie = "bring-import=$id";
-            self::assertStringNotContainsString('API tokens', $this->open()['body']);
+            self::assertStringNotContainsString('Sign out', $this->open()['body']);
         }
     }
 
@@ -216,12 +216,13 @@ final class AdminTest extends ServerTestCase
     {
         $this->signUp();
         $token = $this->createToken();
-        self::assertStringNotContainsString($token, $this->open()['body'], 'A token is shown only once');
-        self::assertStringContainsString('never used', $this->open()['body']);
+        self::assertStringNotContainsString($token, $this->open('tokens')['body'], 'A token is shown only once');
+        self::assertStringContainsString('never used', $this->open('tokens')['body']);
         self::assertSame(200, $this->call('GET', '/api/lists.php', null, "Bearer $token")['status']);
-        self::assertStringNotContainsString('never used', $this->open()['body']);
+        self::assertStringNotContainsString('never used', $this->open('tokens')['body']);
 
-        $this->submit(['action' => 'delete-token', 'id' => hash('sha256', $token)] + $this->form());
+        $answer = $this->submit(['action' => 'delete-token', 'id' => hash('sha256', $token)] + $this->form(), page: '?page=tokens');
+        self::assertContains('Location: ./?page=tokens&message=tokenDeleted', $answer['headers']);
         self::assertSame(401, $this->call('GET', '/api/lists.php', null, "Bearer $token")['status']);
     }
 
@@ -230,7 +231,18 @@ final class AdminTest extends ServerTestCase
         $this->signUp();
         $this->storeToken(1);
 
-        self::assertStringContainsString('expired, last used', $this->open()['body']);
+        self::assertStringContainsString('expired, last used', $this->open('tokens')['body']);
+    }
+
+    public function testEveryTopicHasItsOwnPage(): void
+    {
+        $this->signUp();
+        foreach (['lists' => 'delete-list', 'tokens' => 'create-token', 'settings' => 'switch-off', '"><b>' => 'delete-list'] as $page => $action) {
+            $body = $this->open(urlencode($page))['body'];
+            self::assertStringContainsString("value=\"$action\"", $body);
+            self::assertSame(1, substr_count($body, 'aria-current="page"'));
+            self::assertStringNotContainsString('"><b>"', $body);
+        }
     }
 
     #[DataProvider('badTokens')]
@@ -341,16 +353,16 @@ final class AdminTest extends ServerTestCase
         return self::$dir . "/data/$name.php";
     }
 
-    private function open(): array
+    private function open(string $page = 'lists'): array
     {
-        return $this->call('GET', '/admin/', headers: ["Cookie: $this->cookie"]);
+        return $this->call('GET', "/admin/?page=$page", headers: ["Cookie: $this->cookie"]);
     }
 
     /** Sends a form of the admin page and keeps the cookie, like a browser. */
-    private function submit(array $fields, array $headers = []): array
+    private function submit(array $fields, array $headers = [], string $page = ''): array
     {
         $headers[] = "Cookie: $this->cookie";
-        $answer = $this->call('POST', '/admin/', http_build_query($fields), type: 'application/x-www-form-urlencoded', headers: $headers);
+        $answer = $this->call('POST', "/admin/$page", http_build_query($fields), type: 'application/x-www-form-urlencoded', headers: $headers);
         if (preg_match('/^Set-Cookie: ([^;]+)/mi', implode("\n", $answer['headers']), $match)) {
             $this->cookie = $match[1];
         }

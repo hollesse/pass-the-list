@@ -88,8 +88,7 @@ Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) 
 
 - **`lists/?id=…`** ist die öffentliche Seite einer Liste. Bring! liest sie, und Menschen sehen eine lesbare
   Liste mit einem Knopf für Bring!.
-- **`admin/`** zeigt alle aktuellen Listen und API-Tokens. Dort kannst du Listen ansehen und löschen, Tokens anlegen
-  und sperren.
+- **`admin/`** hat je eine Seite für die aktuellen Listen, die API-Tokens und die Einstellungen.
 
 Beide Seiten erscheinen je nach Browser auf Deutsch oder Englisch.
 

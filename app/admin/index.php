@@ -1,10 +1,12 @@
 <?php
 declare(strict_types=1);
 
-// The admin page: setup and sign-in, then lists, API tokens and the switch to turn it off.
+// The admin page: setup and sign-in, then the pages for lists, API tokens and settings.
 
 require __DIR__ . '/../src/app.php';
 require __DIR__ . '/../src/page.php';
+
+const PAGES = ['lists', 'tokens', 'settings'];
 
 if (isAdminOff()) {
     sendMessage(404, text('off'), text('offText'), '../');
@@ -31,16 +33,29 @@ if ($isPost) {
     }
     act($session);
 }
-showOverview($session);
+showPage($session);
 
 function field(string $name): string
 {
     return is_string($_POST[$name] ?? null) ? $_POST[$name] : '';
 }
 
+/** The page that is asked for: "lists" unless the address names another one. */
+function page(): string
+{
+    return in_array($_GET['page'] ?? null, PAGES, true) ? $_GET['page'] : PAGES[0];
+}
+
+function pageUrl(string $page, string $message = ''): string
+{
+    $query = http_build_query(array_filter(['page' => $page === PAGES[0] ? '' : $page, 'message' => $message]));
+    return './' . ($query === '' ? '' : "?$query");
+}
+
+/** Back to the same page, so that reloading does not send a form again. */
 function redirect(string $message = ''): never
 {
-    header('Location: ./' . ($message === '' ? '' : "?message=$message"), true, 303);
+    header('Location: ' . pageUrl(page(), $message), true, 303);
     exit;
 }
 
@@ -129,7 +144,7 @@ function sendForm(string $key, ?string $error, string $fields): never
     HTML);
 }
 
-/** Carries out what a form of the overview asks for. */
+/** Carries out what a form asks for. */
 function act(string $session): never
 {
     switch (field('action')) {
@@ -151,7 +166,7 @@ function act(string $session): never
             if ($token === null) {
                 redirect('failed');
             }
-            showOverview($session, $token);
+            showPage($session, $token);
 
         case 'switch-off':
             redirect(switchAdminOff() ? '' : 'failed');
@@ -161,31 +176,65 @@ function act(string $session): never
     }
 }
 
-function showOverview(string $session, ?string $newToken = null): never
+function showPage(string $session, ?string $newToken = null): never
 {
     $t = texts();
-    $brand = brand('../');
-    $trash = TRASH_ICON;
-    $base = baseUrl(config('baseUrl'), $_SERVER, 1);
+    $page = $newToken === null ? page() : 'tokens';
     $hidden = '<input type="hidden" name="form" value="' . formToken($session) . '">';
-
-    $lists = entries(array_map(function (array $list) use ($t, $base): string {
-        $info = array_map(h(...), describeList($list, $base));
-        return entry(
-            "<a href=\"{$info['url']}\">{$info['title']}</a>",
-            h(summary($list)),
-            "<a class=\"button\" href=\"{$info['bringUrl']}\">{$t['open']}</a>" . deleteButton('delete-list', $info['id'], $info['title']),
-        );
-    }, allLists()), $t['noLists']);
-    $tokens = entries(array_map(function (array $token): string {
-        $name = h($token['name']);
-        return entry($name, h(tokenSummary($token)), deleteButton('delete-token', $token['id'], $name));
-    }, allTokens()), $t['noTokens']);
+    $content = match ($page) {
+        'lists' => listsPage(),
+        'tokens' => tokensPage($hidden, $newToken),
+        'settings' => settingsPage(),
+    };
+    $dialog = confirmation(['lists' => 'delete-list', 'tokens' => 'delete-token', 'settings' => 'switch-off'][$page], $hidden, pageUrl($page));
 
     $message = $_GET['message'] ?? null;
     $message = in_array($message, ['listDeleted', 'tokenDeleted', 'failed'], true)
         ? '<p class="message" role="' . ($message === 'failed' ? 'alert' : 'status') . "\">{$t[$message]}</p>"
         : '';
+    $tabs = implode('', array_map(
+        fn ($name) => '<a href="' . pageUrl($name) . '"' . ($name === $page ? ' aria-current="page"' : '') . ">{$t[$name]}</a>",
+        PAGES,
+    ));
+    $brand = brand('../');
+
+    sendPage(200, text($page) . ' · Bring Import', '../', <<<HTML
+    <header class="band sun slim tabbed">
+      <div class="nav">$brand
+        <form method="post" action="./">$hidden<button class="button" name="action" value="sign-out">{$t['signOut']}</button></form>
+      </div>
+      <nav class="tabs" aria-label="{$t['admin']}">$tabs</nav>
+    </header>
+    <main class="band slim stack">
+      <h1>{$t[$page]}</h1>
+      $message
+      $content
+    </main>
+    $dialog
+    HTML, "<script src=\"../assets/admin.js\" defer></script>\n");
+}
+
+function listsPage(): string
+{
+    $base = baseUrl(config('baseUrl'), $_SERVER, 1);
+    return entries(array_map(function (array $list) use ($base): string {
+        $info = array_map(h(...), describeList($list, $base));
+        $open = h(text('open'));
+        return entry(
+            "<a href=\"{$info['url']}\">{$info['title']}</a>",
+            h(summary($list)),
+            "<a class=\"button\" href=\"{$info['bringUrl']}\">$open</a>" . deleteButton('delete-list', $info['id'], $info['title']),
+        );
+    }, allLists()), h(text('noLists')));
+}
+
+function tokensPage(string $hidden, ?string $newToken): string
+{
+    $t = texts();
+    $tokens = entries(array_map(function (array $token): string {
+        $name = h($token['name']);
+        return entry($name, h(tokenSummary($token)), deleteButton('delete-token', $token['id'], $name));
+    }, allTokens()), $t['noTokens']);
     $new = $newToken === null ? '' : <<<HTML
     <div class="message stack" role="status">
       <p>{$t['newToken']}</p>
@@ -196,41 +245,28 @@ function showOverview(string $session, ?string $newToken = null): never
         fn ($days) => "<option value=\"$days\"" . ($days === 365 ? ' selected' : '') . '>' . $t["days$days"] . '</option>',
         TOKEN_DAYS,
     ));
-    $dialogs = implode("\n", array_map(fn ($action) => confirmation($action, $hidden), ['delete-list', 'delete-token', 'switch-off']));
+    $action = pageUrl('tokens');
+    return <<<HTML
+    <p>{$t['tokensText']}</p>
+    $new
+    <form class="row" method="post" action="$action">
+      $hidden
+      <label class="field">{$t['name']}<input name="name" required maxlength="60" autocomplete="off" placeholder="{$t['nameExample']}"></label>
+      <label class="field">{$t['valid']}<select name="days">$options</select></label>
+      <button class="button primary" name="action" value="create-token">{$t['create']}</button>
+    </form>
+    $tokens
+    HTML;
+}
 
-    sendPage(200, text('admin') . ' · Bring Import', '../', <<<HTML
-    <header class="band sun slim">
-      <div class="nav">$brand
-        <form method="post" action="./">$hidden<button class="button" name="action" value="sign-out">{$t['signOut']}</button></form>
-      </div>
-      <h1>{$t['admin']}</h1>
-    </header>
-    <main class="band slim sections">
-    $message
-    <section class="stack">
-      <h2>{$t['lists']}</h2>
-      $lists
-    </section>
-    <section class="stack">
-      <h2>{$t['tokens']}</h2>
-      <p>{$t['tokensText']}</p>
-      $new
-      $tokens
-      <form class="row" method="post" action="./">
-        $hidden
-        <label class="field">{$t['name']}<input name="name" required maxlength="60" autocomplete="off" placeholder="{$t['nameExample']}"></label>
-        <label class="field">{$t['valid']}<select name="days">$options</select></label>
-        <button class="button primary" name="action" value="create-token">{$t['create']}</button>
-      </form>
-    </section>
-    <section class="stack">
-      <h2>{$t['switchOff']}</h2>
-      <p>{$t['switchOffText']}</p>
-      <div class="actions"><button class="button danger" type="button" data-dialog="switch-off">{$t['switchOffButton']}</button></div>
-    </section>
-    </main>
-    $dialogs
-    HTML, "<script src=\"../assets/admin.js\" defer></script>\n");
+function settingsPage(): string
+{
+    $t = texts();
+    return <<<HTML
+    <h2>{$t['switchOff']}</h2>
+    <p>{$t['switchOffText']}</p>
+    <div class="actions"><button class="button danger" type="button" data-dialog="switch-off">{$t['switchOffButton']}</button></div>
+    HTML;
 }
 
 function entries(array $entries, string $empty): string
@@ -251,7 +287,7 @@ function deleteButton(string $dialog, string $id, string $title): string
 }
 
 /** Asks before something is deleted or switched off. */
-function confirmation(string $action, string $hidden): string
+function confirmation(string $action, string $hidden, string $url): string
 {
     $t = texts();
     [$key, $label] = [
@@ -261,7 +297,7 @@ function confirmation(string $action, string $hidden): string
     ][$action];
     return <<<HTML
     <dialog id="$action" aria-labelledby="$action-title">
-      <form class="stack" method="post" action="./">
+      <form class="stack" method="post" action="$url">
         <h2 id="$action-title">{$t[$key]}</h2>
         <p><b data-name></b></p>
         <p>{$t["{$key}Text"]}</p>
