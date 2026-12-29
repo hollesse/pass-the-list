@@ -61,7 +61,7 @@ hidden 'data folder is not listed' "$base/data/" "$file"
 hidden 'config.php reveals nothing' "$base/config.php" a-long-password
 hidden 'program files reveal nothing' "$base/src/app.php" php
 equal 'admin page needs credentials' 401 "$(status "$base/admin/")"
-equal 'admin page shows the list' 1 "$(curl -s -u test:a-long-password "$base/admin/" | grep -cF '<h3>Groceries</h3>')"
+equal 'admin page shows the list' 1 "$(curl -s -u test:a-long-password "$base/admin/" | grep -cF '>Groceries</a></h3>')"
 equal 'style sheet is delivered' 200 "$(status "$base/assets/ds.css")"
 equal 'delete 204' 204 "$(status -u test:a-long-password -X DELETE "$base/api/lists.php?id=${url##*=}")"
 echo 'All good'
