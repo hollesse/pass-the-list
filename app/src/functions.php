@@ -204,15 +204,6 @@ function remainingTime(int $seconds, string $language): string
     return $count . ' ' . $words[$language][$unit][$count === 1 ? 0 : 1];
 }
 
-/** Date and time in words people know, with the time zone: "30.12.2026, 23:04 Uhr (CET)". */
-function expiryDate(int $time, string $language, string $timezone): string
-{
-    $zone = in_array($timezone, timezone_identifiers_list(), true) ? $timezone : date_default_timezone_get();
-    return (new DateTimeImmutable("@$time"))
-        ->setTimezone(new DateTimeZone($zone))
-        ->format($language === 'de' ? 'j.n.Y, H:i \\U\\h\\r (T)' : 'j M Y, H:i (T)');
-}
-
 /** Protects the forms of the admin page: other websites cannot know this value. */
 function formToken(string $user, string $password): string
 {

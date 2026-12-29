@@ -81,7 +81,6 @@ pre code{font-size:1em;overflow-wrap:normal}
 .receipt li{display:flex;justify-content:space-between;gap:20px;padding:11px 0;border-bottom:1px solid #d9dfd8;overflow-wrap:anywhere}
 .receipt li:last-child{border:0}
 .receipt li b{flex:none;max-width:50%;text-align:right}
-.receipt .until{margin-top:10px}
 .receipt .note{display:block;margin-top:4px;color:#4d5c53}
 /* Entries: rows with actions */
 .entries{list-style:none;margin:0;padding:0}

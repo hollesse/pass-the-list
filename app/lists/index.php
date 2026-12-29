@@ -12,12 +12,7 @@ if (!$list) {
 }
 
 $title = h($list['title']);
-$count = h(ingredientCount($list));
-$until = h(sprintf(
-    text('until'),
-    remainingTime($list['expires'] - time(), language()),
-    expiryDate($list['expires'], language(), config('timezone')),
-));
+$summary = h(summary($list));
 $bringUrl = h(describeList($list, baseUrl(config('baseUrl'), $_SERVER, 1))['bringUrl']);
 $projectUrl = PROJECT_URL . (language() === 'de' ? 'de/' : '');
 $brand = brand('../');
@@ -35,8 +30,7 @@ sendPage(200, $list['title'], '../', <<<HTML
     <div class="stack">
       <article class="receipt">
         <h1>$title</h1>
-        <p class="until">$until</p>
-        <p class="note">$count</p>
+        <p class="note">$summary</p>
         <ul>
     $rows
         </ul>
