@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bring Import</title>
+<meta name="description" content="Kleiner Open-Source-Dienst in PHP, der Zutatenlisten in Links für die Einkaufs-App Bring! verwandelt.">
+<link rel="canonical" href="https://hollesse.github.io/bring-import/de/">
+<link rel="alternate" hreflang="en" href="https://hollesse.github.io/bring-import/">
+<link rel="alternate" hreflang="de" href="https://hollesse.github.io/bring-import/de/">
+<link rel="alternate" hreflang="x-default" href="https://hollesse.github.io/bring-import/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bring Import">
+<meta property="og:description" content="Kleiner Open-Source-Dienst in PHP, der Zutatenlisten in Links für die Einkaufs-App Bring! verwandelt.">
+<meta property="og:url" content="https://hollesse.github.io/bring-import/de/">
+<meta property="og:image" content="https://hollesse.github.io/bring-import/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../ds.css">
+</head>
+<body>
+<header class="band sun">
+  <nav class="nav" aria-label="Hauptnavigation">
+    <a class="brand" href="./"><img src="../logo.svg" alt="" width="40" height="40">Bring Import</a>
+    <a href="#how">Ablauf</a><a href="#features">Funktionen</a><a href="#start">Loslegen</a><a href="https://github.com/hollesse/bring-import">GitHub</a>
+    <details class="lang"><summary aria-label="Sprache: de"><img src="../flag-de.svg" alt="" width="21" height="14">de</summary><div><a href="../" lang="en" hreflang="en" aria-label="English"><img src="../flag-en.svg" alt="" width="21" height="14">en</a><a href="./" lang="de" hreflang="de" aria-label="Deutsch" aria-current="page"><img src="../flag-de.svg" alt="" width="21" height="14">de</a></div></details>
+  </nav>
+  <div class="split">
+    <div class="stack">
+      <h1>Schicke jede Zutatenliste an Bring!</h1>
+      <p class="lead">Sende Zutaten und Mengen an eine kleine API. Zurück kommt ein Link, der die ganze Liste in der Einkaufs-App Bring! öffnet.</p>
+      <div class="actions"><a class="button primary" href="#start">Loslegen</a><a class="button" href="https://github.com/hollesse/bring-import">Code auf GitHub</a></div>
+      <p>Open Source unter MIT-Lizenz. Reines PHP, keine Datenbank.</p>
+    </div>
+    <img class="art" src="../groceries.de.svg" width="540" height="500" alt="Einkaufstüte mit Gemüse und Brot, davor ein Einkaufszettel mit Mengen">
+  </div>
+</header>
+
+<main>
+<section class="band">
+  <div class="split top">
+    <div class="stack"><h2>Bring! importiert Rezepte von Webseiten. Nicht jede Liste hat eine.</h2></div>
+    <div class="stack">
+      <p>Bring! liest Zutaten von öffentlichen Rezeptseiten. Eine Liste aus einer App, einem Skript oder mehreren Rezepten zugleich hat keine solche Seite.</p>
+      <p>Bring Import legt sie für dich an. Jede Liste bekommt eine eigene Seite auf Zeit, in dem Format, das Bring! versteht. Dazu erhältst du den passenden Import-Link.</p>
+      <h3>Geeignet für</h3>
+      <ul class="list">
+        <li>Rezeptseiten und Koch-Apps, die einen Knopf „Zu Bring!“ anbieten wollen</li>
+        <li>Essenspläne, die mehrere Rezepte zu einer Liste zusammenfassen</li>
+        <li>Skripte, Bots und Automationen, die eine Einkaufsliste erstellen</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band leaf" id="how">
+  <h2>Eine Anfrage, ein Link</h2>
+  <div class="split top">
+    <div><p class="label">Liste senden</p>
+<pre tabindex="0"><code>POST /api/lists
+Authorization: Basic …
+Content-Type: application/json
+
+{
+  "title": "Einkaufsliste",
+  "items": [
+    { "name": "Karotten", "amount": 500, "unit": "g" },
+    { "name": "Eier", "amount": 6 },
+    { "name": "Petersilie", "note": "frisch" }
+  ]
+}</code></pre></div>
+    <div class="stack">
+      <div><p class="label">Link für Bring! erhalten</p>
+<pre tabindex="0"><code>{
+  "id": "…",
+  "url": "https://…",
+  "bringUrl": "https://api.getbring.com/…",
+  "expiresAt": "2027-01-05T18:00:00Z"
+}</code></pre></div>
+      <p>Öffne <code>bringUrl</code> auf dem Handy. In Bring! wählst du ab, was du schon hast, und übernimmst den Rest.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <h2>Klein, mit dem Nötigen an Bord</h2>
+  <div class="features">
+    <div><h3>Läuft auf einfachem Webspace</h3><p>PHP genügt. Du brauchst weder Docker noch Datenbankserver oder Build.</p></div>
+    <div><h3>Kein Bring!-Passwort nötig</h3><p>Der Link nutzt den Rezept-Import, den Bring! für Webseiten anbietet. Dein Konto gibst du nirgends ein.</p></div>
+    <div><h3>Geschützte API</h3><p>Anlegen und Löschen brauchen Basic Auth. Öffentlich sind nur die fertigen Listen.</p></div>
+    <div><h3>Listen laufen ab</h3><p>Nach 24 Stunden läuft eine Liste ab. Pro Liste sind bis zu 7 Tage möglich.</p></div>
+    <div><h3>Doppeltes wird zusammengefasst</h3><p>Kommt eine Zutat mehrfach vor, werden gleiche Einheiten addiert.</p></div>
+    <div><h3>Beschriebene API</h3><p>Eine <a href="https://github.com/hollesse/bring-import/blob/main/openapi.yaml">OpenAPI-Datei</a> liegt bei. Damit bindest du Bring Import in jeder Sprache an.</p></div>
+  </div>
+</section>
+
+<section class="band sun" id="start">
+  <div class="split top">
+    <div class="stack"><h2>In vier Schritten startklar</h2>
+      <ol class="steps">
+        <li>Lade die <a href="https://github.com/hollesse/bring-import/releases/latest">neueste Version</a> herunter.</li>
+        <li>Kopiere <code>config.sample.php</code> als <code>config.php</code> und trage Benutzer und Passwort ein.</li>
+        <li>Lade die Dateien auf deinen Webspace.</li>
+        <li>Sende deine erste Liste und öffne den Link auf dem Handy.</li>
+      </ol>
+    </div>
+    <div class="stack"><h3>Gut zu wissen</h3>
+      <ul class="list">
+        <li>Du brauchst PHP ab 8.1, HTTPS und eine öffentliche Adresse.</li>
+        <li>Listen liegen als kleine Dateien im Ordner <code>data</code> auf deinem eigenen Webspace. Abgelaufene Dateien werden beim nächsten Anlegen einer Liste gelöscht.</li>
+        <li>Wer die Adresse einer Liste kennt, kann sie bis zum Ablauf lesen. Die Adressen sind zufällig und schwer zu erraten.</li>
+        <li>Einheiten werden nicht umgerechnet. Gramm und Kilogramm bleiben getrennt.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band stack">
+  <p><a href="https://github.com/hollesse/bring-import/blob/main/README.de.md">Code, Dokumentation und Fehlermeldungen auf GitHub</a> · <a href="https://github.com/hollesse/bring-import/blob/main/LICENSE">MIT-Lizenz</a></p>
+  <p class="note">Bring Import ist ein unabhängiges Projekt, nicht mit Bring! verbunden und nicht von Bring! unterstützt. Bring! ist eine Marke des jeweiligen Inhabers.</p>
+</footer>
+<script>
+const lang = document.querySelector('.lang');
+addEventListener('click', (e) => { if (!lang.contains(e.target)) lang.open = false; });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') lang.open = false; });
+</script>
+</body>
+</html>

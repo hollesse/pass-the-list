@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bring Import</title>
+<meta name="description" content="Small open source PHP service that turns ingredient lists into links for the Bring! shopping app.">
+<link rel="canonical" href="https://hollesse.github.io/bring-import/">
+<link rel="alternate" hreflang="en" href="https://hollesse.github.io/bring-import/">
+<link rel="alternate" hreflang="de" href="https://hollesse.github.io/bring-import/de/">
+<link rel="alternate" hreflang="x-default" href="https://hollesse.github.io/bring-import/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bring Import">
+<meta property="og:description" content="Small open source PHP service that turns ingredient lists into links for the Bring! shopping app.">
+<meta property="og:url" content="https://hollesse.github.io/bring-import/">
+<meta property="og:image" content="https://hollesse.github.io/bring-import/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="ds.css">
+</head>
+<body>
+<header class="band sun">
+  <nav class="nav" aria-label="Main navigation">
+    <a class="brand" href="./"><img src="logo.svg" alt="" width="40" height="40">Bring Import</a>
+    <a href="#how">How it works</a><a href="#features">Features</a><a href="#start">Get started</a><a href="https://github.com/hollesse/bring-import">GitHub</a>
+    <details class="lang"><summary aria-label="Language: en"><img src="flag-en.svg" alt="" width="21" height="14">en</summary><div><a href="./" lang="en" hreflang="en" aria-label="English" aria-current="page"><img src="flag-en.svg" alt="" width="21" height="14">en</a><a href="de/" lang="de" hreflang="de" aria-label="Deutsch"><img src="flag-de.svg" alt="" width="21" height="14">de</a></div></details>
+  </nav>
+  <div class="split">
+    <div class="stack">
+      <h1>Send any ingredient list to Bring!</h1>
+      <p class="lead">Post ingredients and amounts to a small API. You get back a link that opens the whole list in the Bring! shopping app.</p>
+      <div class="actions"><a class="button primary" href="#start">Get started</a><a class="button" href="https://github.com/hollesse/bring-import">Code on GitHub</a></div>
+      <p>Open source under the MIT license. Plain PHP, no database.</p>
+    </div>
+    <img class="art" src="groceries.svg" width="540" height="500" alt="Shopping bag with vegetables and bread and a shopping list with amounts">
+  </div>
+</header>
+
+<main>
+<section class="band">
+  <div class="split top">
+    <div class="stack"><h2>Bring! imports recipes from web pages. Your list may not have one.</h2></div>
+    <div class="stack">
+      <p>Bring! can read ingredients from any public recipe page. A list that comes out of an app, a script or several recipes at once has no such page.</p>
+      <p>Bring Import creates it for you. Each list gets its own temporary page in the format Bring! understands, and you get the matching import link.</p>
+      <h3>Use it for</h3>
+      <ul class="list">
+        <li>recipe sites and cooking apps that want a “Send to Bring!” button</li>
+        <li>meal plans that combine several recipes into one list</li>
+        <li>scripts, bots and automations that put together a shopping list</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band leaf" id="how">
+  <h2>One request, one link</h2>
+  <div class="split top">
+    <div><p class="label">Send the list</p>
+<pre tabindex="0"><code>POST /api/lists
+Authorization: Basic …
+Content-Type: application/json
+
+{
+  "title": "Groceries",
+  "items": [
+    { "name": "Carrots", "amount": 500, "unit": "g" },
+    { "name": "Eggs", "amount": 6 },
+    { "name": "Parsley", "note": "fresh" }
+  ]
+}</code></pre></div>
+    <div class="stack">
+      <div><p class="label">Get the link for Bring!</p>
+<pre tabindex="0"><code>{
+  "id": "…",
+  "url": "https://…",
+  "bringUrl": "https://api.getbring.com/…",
+  "expiresAt": "2027-01-05T18:00:00Z"
+}</code></pre></div>
+      <p>Open <code>bringUrl</code> on your phone. In Bring! you deselect what you already have and add the rest.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="features">
+  <h2>Small, with the essentials on board</h2>
+  <div class="features">
+    <div><h3>Runs on simple web hosting</h3><p>All you need is PHP. No Docker, no database server and no build step.</p></div>
+    <div><h3>No Bring! password needed</h3><p>The link uses the recipe import that Bring! offers for websites. You never enter your account.</p></div>
+    <div><h3>Protected API</h3><p>Creating and deleting lists requires Basic Auth. Only the finished lists are public.</p></div>
+    <div><h3>Lists expire</h3><p>A list expires after 24 hours. You can choose up to 7 days per list.</p></div>
+    <div><h3>Duplicates are merged</h3><p>If an ingredient appears more than once, equal units are added up.</p></div>
+    <div><h3>Documented API</h3><p>An <a href="https://github.com/hollesse/bring-import/blob/main/openapi.yaml">OpenAPI file</a> is included, so you can connect Bring Import from any language.</p></div>
+  </div>
+</section>
+
+<section class="band sun" id="start">
+  <div class="split top">
+    <div class="stack"><h2>Up and running in four steps</h2>
+      <ol class="steps">
+        <li>Download the <a href="https://github.com/hollesse/bring-import/releases/latest">latest release</a>.</li>
+        <li>Copy <code>config.sample.php</code> to <code>config.php</code> and set a user and a password.</li>
+        <li>Upload the files to your web hosting.</li>
+        <li>Send your first list and open the link on your phone.</li>
+      </ol>
+    </div>
+    <div class="stack"><h3>Good to know</h3>
+      <ul class="list">
+        <li>You need PHP 8.1 or newer, HTTPS and a public address.</li>
+        <li>Lists are stored as small files in the <code>data</code> folder on your own web hosting. Expired files are deleted the next time a list is created.</li>
+        <li>Anyone who knows the address of a list can read it until it expires. The addresses are random and hard to guess.</li>
+        <li>Units are not converted. Grams and kilograms stay separate.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band stack">
+  <p><a href="https://github.com/hollesse/bring-import/blob/main/README.md">Code, documentation and issues on GitHub</a> · <a href="https://github.com/hollesse/bring-import/blob/main/LICENSE">MIT license</a></p>
+  <p class="note">Bring Import is an independent project and is not affiliated with or endorsed by Bring!. Bring! is a trademark of its owner.</p>
+</footer>
+<script>
+const lang = document.querySelector('.lang');
+addEventListener('click', (e) => { if (!lang.contains(e.target)) lang.open = false; });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') lang.open = false; });
+</script>
+</body>
+</html>

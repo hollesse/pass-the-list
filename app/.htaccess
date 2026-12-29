@@ -1,0 +1,8 @@
+Options -Indexes
+# Some hosts do not pass Basic Auth on to PHP otherwise.
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]
+</IfModule>

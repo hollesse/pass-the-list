@@ -1,0 +1,28 @@
+name: Release
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+  package:
+    name: ZIP file
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Package the application
+        run: |
+          cp -r app bring-import
+          cp LICENSE CHANGELOG.md README.md README.de.md openapi.yaml bring-import/
+          zip -r "bring-import-$TAG.zip" bring-import
+      - name: Attach the ZIP file to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "bring-import-$TAG.zip"
