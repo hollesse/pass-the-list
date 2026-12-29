@@ -13,8 +13,11 @@ if (!$list) {
 
 $title = h($list['title']);
 $count = h(ingredientCount($list));
-$left = h(sprintf(text('left'), remainingTime($list['expires'] - time(), language())));
-$until = h(sprintf(text('until'), expiryDate($list['expires'], language(), config('timezone'))));
+$until = h(sprintf(
+    text('until'),
+    remainingTime($list['expires'] - time(), language()),
+    expiryDate($list['expires'], language(), config('timezone')),
+));
 $bringUrl = h(describeList($list, baseUrl(config('baseUrl'), $_SERVER, 1))['bringUrl']);
 $projectUrl = PROJECT_URL . (language() === 'de' ? 'de/' : '');
 $brand = brand('../');
@@ -31,8 +34,8 @@ sendPage(200, $list['title'], '../', <<<HTML
   <div class="split top">
     <div class="stack">
       <article class="receipt">
-        <p class="expiry"><b>$left</b> <span>$until</span></p>
         <h1>$title</h1>
+        <p class="until">$until</p>
         <p class="note">$count</p>
         <ul>
     $rows

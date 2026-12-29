@@ -8,12 +8,13 @@ const PROJECT_URL = 'https://hollesse.github.io/bring-import/';
 const TEXTS = [
     'en' => [
         'ingredient' => 'ingredient', 'ingredients' => 'ingredients', 'available' => 'available for another %s',
-        'left' => '%s left', 'until' => 'Available until %s', 'add' => 'Add to Bring!',
+        'until' => '%s left, until %s', 'add' => 'Add to Bring!',
         'open' => 'Open in Bring!', 'hint' => 'In Bring! you can deselect what you already have.',
         'gone' => 'This list is no longer available', 'goneText' => 'Lists are only kept for a short time. Please create it again in the app it came from.',
         'made' => 'Made with Bring Import', 'madeText' => 'Bring Import turns any ingredient list into a page like this one, ready for the Bring! shopping app. It is free, open source and runs on your own web hosting.',
         'more' => 'Discover Bring Import',
-        'lists' => 'Your lists', 'admin' => 'Lists', 'view' => 'View page', 'delete' => 'Delete', 'confirm' => 'Delete for good',
+        'lists' => 'Your lists', 'admin' => 'Lists', 'delete' => 'Delete', 'cancel' => 'Cancel',
+        'ask' => 'Delete this list?', 'askText' => 'Its page and the link for Bring! will stop working right away.',
         'empty' => 'No lists right now', 'emptyText' => 'Lists sent to the API appear here until they expire.',
         'deleted' => 'The list has been deleted.', 'notDeleted' => 'The list could not be deleted. It may have expired.',
         'signIn' => 'Please sign in', 'signInText' => 'Use the user and the password from config.php.',
@@ -21,18 +22,21 @@ const TEXTS = [
     ],
     'de' => [
         'ingredient' => 'Zutat', 'ingredients' => 'Zutaten', 'available' => 'noch %s verfügbar',
-        'left' => 'Noch %s', 'until' => 'Verfügbar bis %s', 'add' => 'Zu Bring! hinzufügen',
+        'until' => 'Noch %s, bis %s', 'add' => 'Zu Bring! hinzufügen',
         'open' => 'In Bring! öffnen', 'hint' => 'In Bring! kannst du abwählen, was du schon hast.',
         'gone' => 'Diese Liste gibt es nicht mehr', 'goneText' => 'Listen werden nur kurz aufbewahrt. Bitte lege sie in der App, aus der sie kam, noch einmal an.',
         'made' => 'Erstellt mit Bring Import', 'madeText' => 'Bring Import macht aus jeder Zutatenliste eine Seite wie diese, bereit für die Einkaufs-App Bring!. Kostenlos, Open Source und auf deinem eigenen Webspace.',
         'more' => 'Bring Import kennenlernen',
-        'lists' => 'Deine Listen', 'admin' => 'Listen', 'view' => 'Seite ansehen', 'delete' => 'Löschen', 'confirm' => 'Endgültig löschen',
+        'lists' => 'Deine Listen', 'admin' => 'Listen', 'delete' => 'Löschen', 'cancel' => 'Abbrechen',
+        'ask' => 'Diese Liste löschen?', 'askText' => 'Ihre Seite und der Link für Bring! funktionieren dann sofort nicht mehr.',
         'empty' => 'Gerade keine Listen', 'emptyText' => 'Listen, die an die API gesendet werden, stehen hier bis zu ihrem Ablauf.',
         'deleted' => 'Die Liste ist gelöscht.', 'notDeleted' => 'Die Liste konnte nicht gelöscht werden. Vielleicht ist sie abgelaufen.',
         'signIn' => 'Bitte anmelden', 'signInText' => 'Benutzer und Passwort stehen in config.php.',
         'setup' => 'Noch nicht eingerichtet', 'setupText' => 'Kopiere config.sample.php als config.php und trage Benutzer und ein Passwort mit mindestens 12 Zeichen ein.',
     ],
 ];
+
+const TRASH_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
 
 function language(): string
 {
@@ -69,7 +73,7 @@ function sendPage(int $status, string $title, string $root, string $body, string
     http_response_code($status);
     header('Content-Type: text/html; charset=utf-8');
     header('Vary: Accept-Language');
-    header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     $language = language();
     $title = h($title);
     echo <<<HTML

@@ -3,7 +3,8 @@
   color-scheme:light dark;
   --bg:light-dark(#fff,#15211b); --ink:light-dark(#17261e,#eef4ea); --muted:light-dark(#4d5c53,#b3c2b7);
   --line:light-dark(#d9dfd8,#35463c);
-  --sun:light-dark(#ffcb2e,#6b4f00); --leaf:light-dark(#175c3c,#0f4630); --on-leaf:#f4fbef;
+  --sun:light-dark(#ffcb2e,#24332b); --leaf:light-dark(#175c3c,#0f4630); --on-leaf:#f4fbef;
+  --primary:light-dark(#17261e,#ffcb2e); --on-primary:light-dark(#fff,#17261e);
   --tomato:light-dark(#c9341d,#ff8b73);
   --font:ui-rounded,"SF Pro Rounded","Hiragino Maru Gothic ProN",Nunito,"Segoe UI",system-ui,sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
@@ -35,11 +36,13 @@ code{font-family:var(--mono);font-size:.9em;overflow-wrap:anywhere}
 /* Button */
 .actions{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px}
 .button{display:inline-flex;align-items:center;min-height:48px;padding:10px 22px;border-radius:12px;border:2px solid var(--ink);font-weight:700;text-decoration:none}
-.button.primary{background:var(--ink);color:var(--bg)}
+.button.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
 .button.wide{flex:1 1 100%;justify-content:center;min-height:56px;font-size:19px}
 .button:hover{text-decoration:underline}
-button.button,summary.button{font:inherit;font-weight:700;color:inherit;background:none;cursor:pointer}
-button.button.danger{background:var(--tomato);border-color:var(--tomato);color:var(--bg)}
+button.button{font:inherit;font-weight:700;color:inherit;background:none;cursor:pointer}
+button.button.danger{gap:8px;border-color:var(--tomato);color:var(--tomato)}
+button.button.danger.solid{background:var(--tomato);color:var(--bg)}
+.icon{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .leaf .button{border-color:currentColor}
 /* Navigation */
 .nav{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center;margin-bottom:clamp(24px,4vw,48px)}
@@ -72,23 +75,23 @@ pre code{font-size:1em;overflow-wrap:normal}
 /* List */
 .list{margin:0;padding-left:1.2em;display:grid;gap:10px}
 /* Receipt: the ingredients of a list, on paper in both themes */
-.receipt{padding:0 26px 40px;background:#fffdf6;color:#17261e;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/20px 100%}
-.receipt h1{font-size:clamp(28px,3.4vw,38px);margin-top:24px;overflow-wrap:anywhere}
+.receipt{padding:26px 26px 40px;background:#fffdf6;color:#17261e;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/20px 100%}
+.receipt h1{font-size:clamp(28px,3.4vw,38px);overflow-wrap:anywhere}
 .receipt ul{list-style:none;margin:14px 0 0;padding:0;border-top:3px solid #c9341d}
 .receipt li{display:flex;justify-content:space-between;gap:20px;padding:11px 0;border-bottom:1px solid #d9dfd8;overflow-wrap:anywhere}
 .receipt li:last-child{border:0}
 .receipt li b{flex:none;max-width:50%;text-align:right}
+.receipt .until{margin-top:10px}
 .receipt .note{display:block;margin-top:4px;color:#4d5c53}
-/* Expiry: strip at the top of a receipt */
-.expiry{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 20px;max-width:none;margin:0 -26px;padding:14px 26px;background:#c9341d;color:#fff}
-.expiry b{font-size:22px;line-height:1.2}
 /* Entries: rows with actions */
 .entries{list-style:none;margin:0;padding:0}
 .entries li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px 32px;padding:20px 0;border-bottom:1px solid var(--line)}
 .entries li>div:first-child{flex:1 1 260px;overflow-wrap:anywhere} .entries .note{margin-top:4px} .entries .button{flex:none;padding-inline:16px}
-/* Confirm: a second click before something is deleted */
-.confirm summary{list-style:none} .confirm summary::-webkit-details-marker{display:none}
-.confirm form{margin:12px 0 0}
+/* Dialog: asks before something is deleted */
+dialog{width:min(440px,calc(100% - 32px));padding:26px;border:0;border-radius:16px;background:var(--bg);color:var(--ink);overflow-wrap:anywhere}
+dialog::backdrop{background:#0009}
+dialog h2{font-size:26px}
+dialog .actions{justify-content:flex-end}
 /* Message */
 .message{padding:14px 18px;border:2px solid var(--ink);border-radius:12px;font-weight:700}
 .art{display:block;width:100%;height:auto;max-width:540px;margin-inline:auto}

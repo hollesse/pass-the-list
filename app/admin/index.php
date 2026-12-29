@@ -22,18 +22,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $t = array_map(h(...), TEXTS[language()]);
 $base = baseUrl(config('baseUrl'), $_SERVER, 1);
-$entries = implode("\n", array_map(function (array $list) use ($t, $base, $token): string {
+$trash = TRASH_ICON;
+$entries = implode("\n", array_map(function (array $list) use ($t, $base, $trash): string {
     $info = array_map(h(...), describeList($list, $base));
     $summary = h(summary($list));
     return <<<HTML
     <li>
-      <div><h3>{$info['title']}</h3><p class="note">$summary</p></div>
+      <div><h3><a href="{$info['url']}">{$info['title']}</a></h3><p class="note">$summary</p></div>
       <div class="actions">
-        <a class="button" href="{$info['url']}">{$t['view']}</a>
         <a class="button" href="{$info['bringUrl']}">{$t['open']}</a>
-        <details class="confirm"><summary class="button">{$t['delete']}</summary>
-          <form method="post" action="./"><input type="hidden" name="token" value="$token"><input type="hidden" name="id" value="{$info['id']}"><button class="button danger">{$t['confirm']}</button></form>
-        </details>
+        <button class="button danger" type="button" data-delete="{$info['id']}" data-title="{$info['title']}">$trash{$t['delete']}</button>
       </div>
     </li>
     HTML;
@@ -57,4 +55,17 @@ sendPage(200, text('admin') . ' · Bring Import', '../', <<<HTML
 $message
 $content
 </main>
-HTML);
+<dialog aria-labelledby="ask">
+  <form class="stack" method="post" action="./">
+    <h2 id="ask">{$t['ask']}</h2>
+    <p><b data-name></b></p>
+    <p>{$t['askText']}</p>
+    <input type="hidden" name="token" value="$token">
+    <input type="hidden" name="id">
+    <div class="actions">
+      <button class="button" type="button" data-close autofocus>{$t['cancel']}</button>
+      <button class="button danger solid">$trash{$t['delete']}</button>
+    </div>
+  </form>
+</dialog>
+HTML, "<script src=\"../assets/admin.js\" defer></script>\n");
