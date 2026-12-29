@@ -12,7 +12,7 @@ Bring! can import ingredients from public recipe pages. Bring Import creates suc
 do not have one: from apps, scripts or several recipes at once. You send a list to a small API and get
 back a link that opens it in Bring!.
 
-- Runs on simple web hosting with PHP, no database server needed
+- Runs on simple web hosting with PHP, with Apache or Nginx and without a database server
 - No Bring! account or password required
 - Creating lists is protected by Basic Auth
 - Lists expire on their own, after 24 hours by default
@@ -26,6 +26,29 @@ You need public web hosting with HTTPS and PHP 8.1 or newer.
 2. Copy `config.sample.php` to `config.php` and set a user and a password with at least 12 characters.
 3. Upload everything to your web hosting, including the `.htaccess` files.
 4. Make sure PHP can write to the `data` folder.
+
+### Apache
+
+Nothing else to do, the included `.htaccess` files are enough. Many simple hosting plans use Apache or a
+compatible server.
+
+### Nginx
+
+Nginx ignores `.htaccess` files. Add this rule to your server block, and adjust the folder and the PHP socket:
+
+```nginx
+location ^~ /bring-import/ {
+    rewrite ^ /bring-import/index.php break;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_pass unix:/run/php/php-fpm.sock;
+}
+```
+
+The rule sends every request to the application, so no other file in the folder is served directly.
+
+Both variants are tested automatically. With any other server, make sure that it runs PHP files and never
+delivers them as text.
 
 ## Usage
 
@@ -55,8 +78,8 @@ The response contains `bringUrl`. Open that link on your phone.
 
 Limits, errors and deleting a list are described in [openapi.yaml](openapi.yaml).
 
-If the server answers with 404, it probably does not support mod_rewrite. Put `/index.php` in front of the
-path: `https://example.org/bring-import/index.php/api/lists`.
+If the server answers with 404, URL rewriting is probably not active. On many servers it helps to put
+`/index.php` in front of the path: `https://example.org/bring-import/index.php/api/lists`.
 
 ## Where is the data stored?
 

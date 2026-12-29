@@ -19,13 +19,18 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-      - run: php tests/run.php
-  apache:
-    name: Apache
+      - run: composer install --no-interaction --no-progress
+      - run: composer test
+  servers:
+    name: ${{ matrix.server }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [apache, nginx]
     steps:
       - uses: actions/checkout@v7
-      - run: tests/apache.sh
+      - run: tests/servers.sh ${{ matrix.server }}
   openapi:
     name: OpenAPI
     runs-on: ubuntu-latest

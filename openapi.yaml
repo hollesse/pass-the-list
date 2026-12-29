@@ -9,7 +9,7 @@ info:
     The page of a list is public, because the Bring! server has to read it.
     It expires after the chosen time. Creating and deleting lists requires Basic Auth.
 
-    Without mod_rewrite, put `/index.php` in front of every path.
+    If the web server does not rewrite URLs, put `/index.php` in front of every path.
   license:
     name: MIT
     identifier: MIT

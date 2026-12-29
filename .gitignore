@@ -1,2 +1,4 @@
 /app/config.php
 /app/data/*.php
+/vendor/
+/.phpunit.cache/

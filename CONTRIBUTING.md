@@ -1,18 +1,28 @@
 # Contributing
 
-Thanks for your interest! Bring Import is meant to stay small: one PHP file, no dependencies, no database.
+Thanks for your interest! Bring Import is meant to stay small: plain PHP, no dependencies at runtime, no database.
 Please open an issue before you start on a larger change.
 
 ## Development
 
-You need PHP 8.1 or newer.
+You need PHP 8.1 or newer and [Composer](https://getcomposer.org). Composer only installs PHPUnit, the
+application itself has no dependencies.
 
 ```sh
-php tests/run.php
+composer install
+composer test
 ```
 
-This runs the application in a temporary folder and tests it over HTTP. The CI pipeline runs the same tests with
-several PHP versions, checks [openapi.yaml](openapi.yaml) and tests the `.htaccess` files with Apache (`tests/apache.sh`, needs Docker).
+`composer test:unit` runs only the unit tests. The integration tests start the application with the built-in PHP
+server and talk to it over HTTP.
+
+The CI pipeline runs the same tests with several PHP versions and checks [openapi.yaml](openapi.yaml). It also
+tests the application behind Apache and Nginx. With Docker you can do that locally:
+
+```sh
+tests/servers.sh apache
+tests/servers.sh nginx
+```
 
 To try it out, copy `app/config.sample.php` to `app/config.php`, set a password and run:
 

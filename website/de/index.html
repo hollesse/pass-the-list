@@ -22,14 +22,14 @@
 <header class="band sun">
   <nav class="nav" aria-label="Hauptnavigation">
     <a class="brand" href="./"><img src="../logo.svg" alt="" width="40" height="40">Bring Import</a>
-    <a href="#how">Ablauf</a><a href="#features">Funktionen</a><a href="#start">Loslegen</a><a href="https://github.com/hollesse/bring-import">GitHub</a>
+    <a href="#how">Ablauf</a><a href="#features">Funktionen</a><a href="#installation">Installation</a><a href="https://github.com/hollesse/bring-import">GitHub</a>
     <details class="lang"><summary aria-label="Sprache: de"><img src="../flag-de.svg" alt="" width="21" height="14">de</summary><div><a href="../" lang="en" hreflang="en" aria-label="English"><img src="../flag-en.svg" alt="" width="21" height="14">en</a><a href="./" lang="de" hreflang="de" aria-label="Deutsch" aria-current="page"><img src="../flag-de.svg" alt="" width="21" height="14">de</a></div></details>
   </nav>
   <div class="split">
     <div class="stack">
       <h1>Schicke jede Zutatenliste an Bring!</h1>
       <p class="lead">Sende Zutaten und Mengen an eine kleine API. Zurück kommt ein Link, der die ganze Liste in der Einkaufs-App Bring! öffnet.</p>
-      <div class="actions"><a class="button primary" href="#start">Loslegen</a><a class="button" href="https://github.com/hollesse/bring-import">Code auf GitHub</a></div>
+      <div class="actions"><a class="button primary" href="#installation">Installieren</a><a class="button" href="https://github.com/hollesse/bring-import">Code auf GitHub</a></div>
       <p>Open Source unter MIT-Lizenz. Reines PHP, keine Datenbank.</p>
     </div>
     <img class="art" src="../groceries.de.svg" width="540" height="500" alt="Einkaufstüte mit Gemüse und Brot, davor ein Einkaufszettel mit Mengen">
@@ -85,7 +85,7 @@ Content-Type: application/json
 <section class="band" id="features">
   <h2>Klein, mit dem Nötigen an Bord</h2>
   <div class="features">
-    <div><h3>Läuft auf einfachem Webspace</h3><p>PHP genügt. Du brauchst weder Docker noch Datenbankserver oder Build.</p></div>
+    <div><h3>Läuft auf einfachem Webspace</h3><p>PHP mit Apache oder Nginx genügt. Du brauchst weder Docker noch Datenbankserver oder Build.</p></div>
     <div><h3>Kein Bring!-Passwort nötig</h3><p>Der Link nutzt den Rezept-Import, den Bring! für Webseiten anbietet. Dein Konto gibst du nirgends ein.</p></div>
     <div><h3>Geschützte API</h3><p>Anlegen und Löschen brauchen Basic Auth. Öffentlich sind nur die fertigen Listen.</p></div>
     <div><h3>Listen laufen ab</h3><p>Nach 24 Stunden läuft eine Liste ab. Pro Liste sind bis zu 7 Tage möglich.</p></div>
@@ -94,24 +94,41 @@ Content-Type: application/json
   </div>
 </section>
 
-<section class="band sun" id="start">
+<section class="band sun" id="installation">
   <div class="split top">
-    <div class="stack"><h2>In vier Schritten startklar</h2>
+    <div class="stack"><h2>Installation</h2>
+      <p>Du brauchst einen öffentlichen Webspace mit HTTPS und PHP ab 8.1.</p>
       <ol class="steps">
         <li>Lade die <a href="https://github.com/hollesse/bring-import/releases/latest">neueste Version</a> herunter.</li>
         <li>Kopiere <code>config.sample.php</code> als <code>config.php</code> und trage Benutzer und Passwort ein.</li>
-        <li>Lade die Dateien auf deinen Webspace.</li>
+        <li>Lade die Dateien auf deinen Webspace, auch die Dateien <code>.htaccess</code>.</li>
+        <li>Prüfe, dass PHP in den Ordner <code>data</code> schreiben darf.</li>
         <li>Sende deine erste Liste und öffne den Link auf dem Handy.</li>
       </ol>
     </div>
-    <div class="stack"><h3>Gut zu wissen</h3>
-      <ul class="list">
-        <li>Du brauchst PHP ab 8.1, HTTPS und eine öffentliche Adresse.</li>
+    <div class="stack">
+      <h3>Apache</h3>
+      <p>Mehr ist nicht nötig, die mitgelieferten Dateien <code>.htaccess</code> reichen aus.</p>
+      <h3>Nginx</h3>
+      <p>Diese Regel gehört in den Server-Block. Ordner und PHP-Socket bitte anpassen.</p>
+<pre tabindex="0"><code>location ^~ /bring-import/ {
+    rewrite ^ /bring-import/index.php break;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_pass unix:/run/php/php-fpm.sock;
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="split top">
+    <h2>Gut zu wissen</h2>
+    <ul class="list">
         <li>Listen liegen als kleine Dateien im Ordner <code>data</code> auf deinem eigenen Webspace. Abgelaufene Dateien werden beim nächsten Anlegen einer Liste gelöscht.</li>
         <li>Wer die Adresse einer Liste kennt, kann sie bis zum Ablauf lesen. Die Adressen sind zufällig und schwer zu erraten.</li>
         <li>Einheiten werden nicht umgerechnet. Gramm und Kilogramm bleiben getrennt.</li>
-      </ul>
-    </div>
+    </ul>
   </div>
 </section>
 </main>
