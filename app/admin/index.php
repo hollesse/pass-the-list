@@ -192,18 +192,21 @@ function showPage(string $session, ?string $newToken = null): never
     $message = in_array($message, ['listDeleted', 'tokenDeleted', 'failed'], true)
         ? '<p class="message" role="' . ($message === 'failed' ? 'alert' : 'status') . "\">{$t[$message]}</p>"
         : '';
-    $tabs = implode('', array_map(
+    $links = implode('', array_map(
         fn ($name) => '<a href="' . pageUrl($name) . '"' . ($name === $page ? ' aria-current="page"' : '') . ">{$t[$name]}</a>",
         PAGES,
     ));
     $brand = brand('../');
+    $icon = MENU_ICON;
 
     sendPage(200, text($page) . ' · Bring Import', '../', <<<HTML
-    <header class="band sun slim tabbed">
-      <div class="nav">$brand
-        <form method="post" action="./">$hidden<button class="button" name="action" value="sign-out">{$t['signOut']}</button></form>
-      </div>
-      <nav class="tabs" aria-label="{$t['admin']}">$tabs</nav>
+    <header class="band sun slim">
+      <nav class="nav bar" aria-label="{$t['admin']}">$brand
+        <button class="menu-button" type="button" aria-expanded="false" aria-controls="menu" aria-label="{$t['menu']}">$icon</button>
+        <div class="menu" id="menu">$links
+          <form method="post" action="./">$hidden<button class="button" name="action" value="sign-out">{$t['signOut']}</button></form>
+        </div>
+      </nav>
     </header>
     <main class="band slim stack">
       <h1>{$t[$page]}</h1>
