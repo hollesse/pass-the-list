@@ -116,9 +116,29 @@ function ingredientLine(array $item): string
     return trim("{$item['amount']} {$item['name']}") . ($item['note'] === '' ? '' : " ({$item['note']})");
 }
 
-/** Units that are recognised in typed lines. Others stay part of the name, which makes no difference for Bring!. */
-const UNITS = 'mg|kg|g|ml|cl|dl|l|x|EL|TL|Stück|Stk\\.?|Pck\\.?|Packung(?:en)?|Päckchen|Dosen?|Gläser|Glas|Becher|Flaschen?|Beutel|Tüten?|Tuben?|Netze?|Kisten?|Kasten|Kästen|Bund|Zehen?|'
-    . 'Scheiben?|Prisen?|tbsp\\.?|tsp\\.?|cups?|oz|lbs?|pieces?|packs?|cans?|jars?|bottles?|bags?|bunch(?:es)?|cloves?|slices?|pinch(?:es)?';
+/** Units that are recognised in typed lines, with or without a dot. Others stay part of the name, which Bring! reads the same way. */
+const UNITS = [
+    // metric, both languages
+    'mg', 'g', 'kg', 'ml', 'cl', 'dl', 'l', 'x',
+    // German
+    'Gramm', 'Kilo', 'Kilogramm', 'Pfund', 'Milliliter', 'Liter', 'EL', 'Esslöffel', 'TL', 'Teelöffel', 'Tasse', 'Tassen',
+    'Prise', 'Prisen', 'Msp', 'Messerspitze', 'Messerspitzen', 'Handvoll', 'Stk', 'Stück', 'Stücke', 'Paar', 'Portion', 'Portionen',
+    'Pck', 'Pkg', 'Packung', 'Packungen', 'Päckchen', 'Paket', 'Pakete', 'Schachtel', 'Schachteln', 'Karton', 'Kartons',
+    'Dose', 'Dosen', 'Glas', 'Gläser', 'Becher', 'Flasche', 'Flaschen', 'Beutel', 'Tüte', 'Tüten', 'Tube', 'Tuben', 'Netz', 'Netze',
+    'Sack', 'Säcke', 'Kiste', 'Kisten', 'Kasten', 'Kästen', 'Rolle', 'Rollen', 'Tafel', 'Tafeln', 'Riegel', 'Würfel',
+    'Bund', 'Kopf', 'Köpfe', 'Knolle', 'Knollen', 'Zehe', 'Zehen', 'Stange', 'Stangen', 'Zweig', 'Zweige', 'Blatt', 'Blätter',
+    'Scheibe', 'Scheiben',
+    // English
+    'gram', 'grams', 'kilos', 'kilogram', 'kilograms', 'milliliters', 'millilitre', 'millilitres', 'liters', 'litre', 'litres',
+    'oz', 'ounce', 'ounces', 'lb', 'lbs', 'pound', 'pounds', 'fl oz', 'fl. oz', 'fluid ounce', 'fluid ounces',
+    'tsp', 'teaspoon', 'teaspoons', 'tbsp', 'tbs', 'tablespoon', 'tablespoons', 'cup', 'cups', 'pt', 'pint', 'pints',
+    'qt', 'quart', 'quarts', 'gal', 'gallon', 'gallons', 'pinch', 'pinches', 'dash', 'dashes', 'handful', 'handfuls',
+    'pc', 'pcs', 'piece', 'pieces', 'pair', 'pairs', 'dozen', 'stick', 'sticks',
+    'pack', 'packs', 'packet', 'packets', 'package', 'packages', 'box', 'boxes', 'carton', 'cartons', 'can', 'cans', 'tin', 'tins',
+    'jar', 'jars', 'bottle', 'bottles', 'bag', 'bags', 'tub', 'tubs', 'tubes', 'sachet', 'sachets', 'case', 'cases', 'crate', 'crates',
+    'roll', 'rolls', 'bar', 'bars', 'loaf', 'loaves', 'bunch', 'bunches', 'head', 'heads', 'clove', 'cloves', 'stalk', 'stalks',
+    'sprig', 'sprigs', 'leaf', 'leaves', 'slice', 'slices', 'ear', 'ears',
+];
 
 /**
  * Splits a typed line into amount, name and note, the opposite of ingredientLine().
@@ -128,9 +148,14 @@ const UNITS = 'mg|kg|g|ml|cl|dl|l|x|EL|TL|Stück|Stk\\.?|Pck\\.?|Packung(?:en)?|
 function parseLine(string $line): array
 {
     $line = preg_replace('/^[-–•*·]\s+/u', '', $line);
-    $number = '(?:\d+(?:[.,\/]\d+)?(?:\s?[-–]\s?\d+(?:[.,]\d+)?)?\s?[½¼¾⅓⅔]?|[½¼¾⅓⅔])';
-    preg_match('/^(?:(?<amount>' . $number . '(?:\s?(?:' . UNITS . ')(?=\s))?)\s+(?=\p{L}))?(?<name>.+?)(?:\s+\((?<note>[^()]+)\))?$/iu', $line, $m);
-    return ['name' => $m['name'] ?? $line, 'amount' => trim($m['amount'] ?? ''), 'note' => trim($m['note'] ?? '')];
+    $fraction = '[½⅓⅔¼¾⅕⅙⅛⅜⅝⅞]';
+    $one = "(?:\d+\s+\d+[\/⁄]\d+|\d+(?:[.,\/⁄]\d+)?(?:\s?$fraction)?|$fraction)"; // 2, 1.5, 1/2, 1 1/2, 1½
+    $number = "$one(?:\s?[-–]\s?$one|\s(?:to|bis)\s$one)?";
+    $unit = '(?:' . implode('|', array_map(fn ($unit) => preg_quote($unit, '/'), UNITS)) . ')\.?(?=\s)';
+    // A size may follow the unit: 1 can (400 g) tomatoes. "of" is left out: 2 cloves of garlic. The name has to start with a letter, so "3.5 % milk" stays whole.
+    $amount = "(?:(?<amount>$number\s?$unit(?:\s\([^()]+\)(?=\s))?)(?:\s+of(?=\s))?|(?<count>$number))\s+(?=\p{L})";
+    preg_match("/^(?:$amount)?(?<name>.+?)(?:\s+\((?<note>[^()]+)\))?$/iu", $line, $m);
+    return ['name' => $m['name'] ?? $line, 'amount' => ($m['amount'] ?? '') ?: ($m['count'] ?? ''), 'note' => trim($m['note'] ?? '')];
 }
 
 /** Lower case, even without the mbstring extension. */

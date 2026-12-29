@@ -83,6 +83,21 @@ final class ListsTest extends TestCase
     public static function typedLines(): array
     {
         return [
+            ['1 1/2 cups flour', '1 1/2 cups', 'flour'],
+            ['1½ cups flour', '1½ cups', 'flour'],
+            ['2 to 3 onions', '2 to 3', 'onions'],
+            ['2 bis 3 Zwiebeln', '2 bis 3', 'Zwiebeln'],
+            ['2 cloves of garlic', '2 cloves', 'garlic'],
+            ['8 fl. oz. cream', '8 fl. oz.', 'cream'],
+            ['1.5 lbs. ground beef (lean)', '1.5 lbs.', 'ground beef', 'lean'],
+            ['2 large eggs', '2', 'large eggs'],
+            ['2 canned pineapples', '2', 'canned pineapples'],
+            ['2 garlic bulbs', '2', 'garlic bulbs'],
+            ['3 cans', '3', 'cans'],
+            ['12 oz', '12', 'oz'],
+            ['3.5 % milk', '', '3.5 % milk'],
+            ['1 can (400 g) tomatoes', '1 can (400 g)', 'tomatoes'],
+            ['2 cans (14 oz) of beans (black)', '2 cans (14 oz)', 'beans', 'black'],
             ['500 g Carrots', '500 g', 'Carrots'],
             ['500g Flour (type 405)', '500g', 'Flour', 'type 405'],
             ['6 eggs', '6', 'eggs'],
@@ -98,6 +113,32 @@ final class ListsTest extends TestCase
             ['(fresh)', '', '(fresh)'],
             ['Charcoal', '', 'Charcoal'],
         ];
+    }
+
+    #[DataProvider('units')]
+    public function testKnowsCommonUnits(string $unit): void
+    {
+        foreach (["2 $unit", "2 $unit.", '2 ' . strtoupper($unit), "2$unit"] as $amount) {
+            self::assertSame(['name' => 'Test', 'amount' => $amount, 'note' => ''], parseLine("$amount Test"));
+            self::assertSame("$amount Test", ingredientLine(parseLine("$amount Test")));
+        }
+    }
+
+    /** Written out on purpose instead of taken from the code. */
+    public static function units(): array
+    {
+        $german = 'mg g kg ml cl dl l Gramm Kilo Kilogramm Pfund Milliliter Liter EL TL Esslöffel Teelöffel Tasse Tassen Prise Prisen Msp '
+            . 'Messerspitze Handvoll Stk Stück Paar Portionen Pck Pkg Packung Packungen Päckchen Paket Schachtel Karton Dose Dosen Glas Gläser '
+            . 'Becher Flasche Flaschen Beutel Tüte Tüten Tube Netz Sack Kiste Kasten Rolle Rollen Tafel Tafeln Riegel Würfel Bund Kopf Köpfe '
+            . 'Knolle Zehe Zehen Stange Stangen Zweig Zweige Blatt Blätter Scheibe Scheiben';
+        $english = 'gram grams kilo kilos kilogram kilograms milliliter milliliters millilitre millilitres liter liters litre litres oz ounce '
+            . 'ounces lb lbs pound pounds tsp teaspoon teaspoons tbsp tbs tablespoon tablespoons cup cups pt pint pints qt quart quarts gal gallon '
+            . 'gallons pinch pinches dash dashes handful handfuls pc pcs piece pieces pair pairs dozen stick sticks pack packs packet packets '
+            . 'package packages box boxes carton cartons can cans tin tins jar jars bottle bottles bag bags tub tubs tube tubes sachet sachets '
+            . 'case cases crate crates roll rolls bar bars loaf loaves bunch bunches head heads clove cloves stalk stalks sprig sprigs leaf leaves '
+            . 'slice slices ear ears';
+        $units = [...explode(' ', "$german $english"), 'fl oz', 'fluid ounces'];
+        return array_combine($units, array_map(fn ($unit) => [$unit], $units));
     }
 
     public function testThePreviewShowsTheFirstItems(): void

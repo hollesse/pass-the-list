@@ -85,7 +85,8 @@ The settings page shows which version is running. The [changelog](CHANGELOG.md) 
 ## Sharing a list
 
 1. Choose “New list” on the admin page and enter the items, for example `500 g carrots (fresh)`. If you paste several
-   lines, each one becomes an item.
+   lines, each one becomes an item. Common English and German units are recognised, such as `g`, `tbsp`, `cups`, `lb`
+   or `cans`.
 2. Save the list and choose “Share”.
 
 When you edit a list, its link stays the same. Changes do not reach people who have already added the list to Bring!.

@@ -82,7 +82,8 @@ Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Change
 ## Eine Liste teilen
 
 1. Wähle in der Verwaltung „Neue Liste“ und gib die Artikel ein, zum Beispiel `500 g Karotten (frisch)`. Fügst du
-   mehrere Zeilen ein, wird jede ein eigener Artikel.
+   mehrere Zeilen ein, wird jede ein eigener Artikel. Gängige deutsche und englische Einheiten werden erkannt, zum
+   Beispiel `g`, `EL`, `Dosen` oder `Bund`.
 2. Speichere die Liste und wähle „Teilen“.
 
 Beim Bearbeiten bleibt der Link gleich. Wer die Liste schon in Bring! übernommen hat, bekommt Änderungen nicht mit.
