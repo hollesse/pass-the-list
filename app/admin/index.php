@@ -86,12 +86,11 @@ function setup(bool $isPost): never
     $t = texts();
     $name = h((string) $user);
     $min = MIN_PASSWORD;
-    $max = MAX_PASSWORD;
     sendForm('setup', $error, <<<HTML
     <label class="field">{$t['code']}<input name="code" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="xxxx-xxxx-xxxx-xxxx" aria-describedby="code"></label>
     <p class="note" id="code">{$t['codeText']}</p>
     <label class="field">{$t['user']}<input name="user" value="$name" required maxlength="60" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
-    <label class="field">{$t['password']}<input name="password" type="password" required minlength="$min" maxlength="$max" autocomplete="new-password" aria-describedby="password"></label>
+    <label class="field">{$t['password']}<input name="password" type="password" required minlength="$min" autocomplete="new-password" aria-describedby="password"></label>
     <p class="note" id="password">{$t['passwordText']}</p>
     HTML);
 }
@@ -166,7 +165,7 @@ function act(string $session): never
             if ($token === null) {
                 redirect('failed');
             }
-            showPage($session, $token);
+            showPage($session, $token); // without a redirect, because the token is not stored anywhere
 
         case 'switch-off':
             redirect(switchAdminOff() ? '' : 'failed');
@@ -265,10 +264,12 @@ function tokensPage(string $hidden, ?string $newToken): string
 function settingsPage(): string
 {
     $t = texts();
+    $version = sprintf($t['version'], VERSION);
     return <<<HTML
     <h2>{$t['switchOff']}</h2>
     <p>{$t['switchOffText']}</p>
     <div class="actions"><button class="button danger" type="button" data-dialog="switch-off">{$t['switchOffButton']}</button></div>
+    <p class="note">$version</p>
     HTML;
 }
 

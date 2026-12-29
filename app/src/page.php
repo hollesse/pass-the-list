@@ -3,6 +3,12 @@ declare(strict_types=1);
 
 // Frame and texts for the pages that people see.
 
+// Pages explain an error in HTML instead of JSON.
+set_exception_handler(function (Throwable $e): void {
+    logError($e);
+    sendMessage(500, text('broken'), text('brokenText'), '../');
+});
+
 const PROJECT_URL = 'https://hollesse.github.io/bring-import/';
 
 const TEXTS = [
@@ -30,11 +36,13 @@ const TEXTS = [
         'failed' => 'That did not work', 'failedText' => 'Please open the admin page again and repeat the step.',
         'setup' => 'Create your admin account', 'setupButton' => 'Create account',
         'code' => 'Setup code', 'codeText' => 'It is in the file data/setup-code.php on your web hosting. This proves that the installation is yours.',
-        'user' => 'User', 'password' => 'Password', 'passwordText' => 'At least 12 characters, at most 72.',
+        'user' => 'User', 'password' => 'Password', 'passwordText' => 'At least 12 characters.',
         'signIn' => 'Sign in', 'signInButton' => 'Sign in',
-        'wrongCode' => 'The setup code is not correct.', 'badAccount' => 'Please enter a user and a password with 12 to 72 characters.',
+        'wrongCode' => 'The setup code is not correct.', 'badAccount' => 'Please enter a user and a password with at least 12 characters. The limit is 72, umlauts and emoji count more than once.',
         'wrongLogin' => 'User or password is not correct.', 'tooMany' => 'Too many attempts. Please try again in 15 minutes.',
         'unsafe' => 'Please use HTTPS', 'unsafeText' => 'Without HTTPS, others could read your password. Open this page with https:// in front. If a proxy handles HTTPS, set baseUrl in config.php.',
+        'broken' => 'Something went wrong', 'brokenText' => 'The error log of your web hosting contains the cause. Often it is a typing error in config.php.',
+        'version' => 'Version %s',
         'readOnly' => 'The data folder is not writable', 'readOnlyText' => 'Allow PHP to write to the folder data, then reload this page.',
     ],
     'de' => [
@@ -61,11 +69,13 @@ const TEXTS = [
         'failed' => 'Das hat nicht geklappt', 'failedText' => 'Bitte öffne die Verwaltung neu und wiederhole den Schritt.',
         'setup' => 'Admin-Konto anlegen', 'setupButton' => 'Konto anlegen',
         'code' => 'Einrichtungscode', 'codeText' => 'Er steht auf deinem Webspace in der Datei data/setup-code.php. So ist sicher, dass die Installation dir gehört.',
-        'user' => 'Benutzer', 'password' => 'Passwort', 'passwordText' => 'Mindestens 12 Zeichen, höchstens 72.',
+        'user' => 'Benutzer', 'password' => 'Passwort', 'passwordText' => 'Mindestens 12 Zeichen.',
         'signIn' => 'Anmelden', 'signInButton' => 'Anmelden',
-        'wrongCode' => 'Der Einrichtungscode stimmt nicht.', 'badAccount' => 'Bitte gib einen Benutzer und ein Passwort mit 12 bis 72 Zeichen ein.',
+        'wrongCode' => 'Der Einrichtungscode stimmt nicht.', 'badAccount' => 'Bitte gib einen Benutzer und ein Passwort mit mindestens 12 Zeichen ein. Höchstens 72 sind möglich, Umlaute und Emojis zählen mehrfach.',
         'wrongLogin' => 'Benutzer oder Passwort stimmt nicht.', 'tooMany' => 'Zu viele Versuche. Bitte versuche es in 15 Minuten noch einmal.',
         'unsafe' => 'Bitte HTTPS benutzen', 'unsafeText' => 'Ohne HTTPS könnten andere dein Passwort mitlesen. Öffne diese Seite mit https:// am Anfang. Kümmert sich ein Proxy um HTTPS, trage baseUrl in config.php ein.',
+        'broken' => 'Etwas ist schiefgelaufen', 'brokenText' => 'Die Ursache steht im Fehlerprotokoll deines Webspace. Oft ist es ein Tippfehler in config.php.',
+        'version' => 'Version %s',
         'readOnly' => 'Der Ordner data ist nicht beschreibbar', 'readOnlyText' => 'Erlaube PHP, in den Ordner data zu schreiben, und lade diese Seite neu.',
     ],
 ];

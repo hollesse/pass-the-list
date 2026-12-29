@@ -112,6 +112,50 @@ final class ApiTest extends ServerTestCase
         self::assertSame(['500 g Carrots', 'Parsley (fresh)'], $recipe['recipeIngredient']);
     }
 
+    public function testEscapesEveryTextOnThePublicPage(): void
+    {
+        $evil = '"><b>x';
+        $created = $this->call('POST', '/api/lists.php', ['title' => $evil, 'items' => [['name' => $evil, 'amount' => 1, 'unit' => $evil, 'note' => $evil]]]);
+        $page = $this->call('GET', $this->path($created), null, null);
+        $visible = preg_replace('~<script.*?</script>~s', '', $page['body']);
+
+        self::assertStringNotContainsString($evil, $visible);
+        self::assertSame(5, substr_count($visible, '&quot;&gt;&lt;b&gt;x')); // twice the title
+        self::assertStringContainsString("Content-Security-Policy: default-src 'none'; script-src 'self'", implode("\n", $page['headers']));
+    }
+
+    #[DataProvider('expiries')]
+    public function testListsExpireAsChosen(int $hours): void
+    {
+        $created = $this->call('POST', '/api/lists.php', ['expiresInHours' => $hours] + self::LIST)['json'];
+
+        self::assertSame($hours * 3600, strtotime($created['expiresAt']) - strtotime($created['createdAt']));
+    }
+
+    public static function expiries(): array
+    {
+        return [[1], [168]];
+    }
+
+    public function testReportsAFolderWithoutWriteAccess(): void
+    {
+        chmod(self::$dir . '/data', 0500);
+        if (is_writable(self::$dir . '/data')) {
+            self::markTestSkipped('root may write everywhere');
+        }
+        $answer = $this->call('POST', '/api/lists.php', self::LIST);
+        chmod(self::$dir . '/data', 0700);
+
+        self::assertSame('List could not be saved', $answer['json']['title']);
+    }
+
+    public function testRejectsDamagedTokens(): void
+    {
+        file_put_contents(self::$dir . '/data/token-' . hash('sha256', 'bi_x') . '.php', "<?php exit; ?>\n{\"name\":\"x\",\"created\":1}");
+
+        self::assertSame(401, $this->call('GET', '/api/lists.php', null, 'Bearer bi_x')['status']);
+    }
+
     public function testStoredFilesRevealNothing(): void
     {
         $id = $this->call('POST', '/api/lists.php', self::LIST)['json']['id'];

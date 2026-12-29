@@ -58,6 +58,9 @@ final class ListsTest extends TestCase
             'amount is zero' => [$list(['name' => 'a', 'amount' => 0]), '/items/0/amount'],
             'unit without amount' => [$list(['name' => 'a', 'unit' => 'g']), '/items/0/unit'],
             'unknown field' => [$list(['name' => 'a', 'quantity' => 5]), '/items/0/quantity'],
+            'amount is too large' => [$list(['name' => 'a', 'amount' => 1000001]), '/items/0/amount'],
+            'unknown field of the list' => [$list(['name' => 'a']) + ['x' => 1], '/x'],
+            'expires at once' => [['title' => 'x', 'items' => [['name' => 'a']], 'expiresInHours' => 0], '/expiresInHours'],
             'expires too late' => [['title' => 'x', 'items' => [['name' => 'a']], 'expiresInHours' => 169], '/expiresInHours'],
         ];
     }

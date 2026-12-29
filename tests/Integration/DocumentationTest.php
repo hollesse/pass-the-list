@@ -24,6 +24,26 @@ final class DocumentationTest extends TestCase
         self::assertFileEquals("$root/website/$file", "$root/app/assets/$file");
     }
 
+    public function testEveryLanguageHasAllTexts(): void
+    {
+        $page = file_get_contents(dirname(__DIR__, 2) . '/app/src/page.php');
+        self::assertSame(1, preg_match('/const TEXTS = (\[.*?\n\]);/s', $page, $match));
+        $texts = eval("return $match[1];");
+
+        self::assertSame(array_keys($texts['en']), array_keys($texts['de']));
+        foreach ($texts['en'] as $key => $text) {
+            self::assertSame(substr_count($text, '%s'), substr_count($texts['de'][$key], '%s'), $key);
+        }
+    }
+
+    public function testTheVersionIsTheSameEverywhere(): void
+    {
+        $root = dirname(__DIR__, 2);
+        self::assertSame(1, preg_match("/const VERSION = '([^']+)'/", file_get_contents("$root/app/src/app.php"), $match));
+
+        self::assertStringContainsString("\n  version: $match[1]\n", file_get_contents("$root/openapi.yaml"));
+    }
+
     public static function sharedFiles(): array
     {
         return [['ds.css'], ['logo.svg'], ['bag.svg']];

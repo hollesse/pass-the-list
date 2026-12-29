@@ -6,7 +6,14 @@ body:
     id: what
     attributes:
       label: What happened, and what did you expect?
-      description: Please include the request and the response. Remove passwords and the addresses of your lists.
+      description: Please include the request and the response. Remove passwords, tokens and the addresses of your lists.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Bring Import
+      description: You find it on the settings page.
     validations:
       required: true
   - type: input

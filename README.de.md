@@ -7,6 +7,8 @@ Bring! kann Zutaten von öffentlichen Rezeptseiten importieren. Bring Import leg
 an, die keine haben: aus Apps, Skripten oder mehreren Rezepten zugleich. Du sendest eine Liste an eine
 kleine API und bekommst einen Link, der sie in Bring! öffnet.
 
+Du brauchst eine App oder ein Skript, das die Listen sendet. Ein Eingabeformular gibt es nicht.
+
 - Läuft auf einfachem Webspace mit PHP, mit Apache oder Nginx und ohne Datenbankserver
 - Kein Konto und kein Passwort von Bring! nötig
 - Jede App bekommt einen eigenen API-Token, mit oder ohne Ablaufdatum
@@ -18,22 +20,22 @@ kleine API und bekommst einen Link, der sie in Bring! öffnet.
 
 Du brauchst einen öffentlichen Webspace mit HTTPS und PHP ab 8.1.
 
-1. Die [neueste Version](https://github.com/hollesse/bring-import/releases/latest) herunterladen und entpacken.
-2. Alles auf den Webspace laden, auch die Dateien `.htaccess`.
-3. Prüfen, dass PHP in den Ordner `data` schreiben darf.
-4. `https://example.org/bring-import/admin/` öffnen und das Admin-Konto anlegen. Der Einrichtungscode steht auf dem
+1. Lade `bring-import-v….zip` aus der [neuesten Version](https://github.com/hollesse/bring-import/releases/latest)
+   herunter, nicht „Source code“, und entpacke die Datei.
+2. Lade den Ordner `bring-import` auf deinen Webspace, auch die versteckten Dateien `.htaccess`.
+3. Prüfe, ob PHP in den Ordner `data` schreiben darf.
+4. Öffne `https://example.org/bring-import/admin/` und lege dein Admin-Konto an. Der Einrichtungscode steht auf dem
    Webspace in der Datei `data/setup-code.php`. So ist sicher, dass die Installation dir gehört.
-5. Einen API-Token für deine App anlegen und kopieren. Er wird nur einmal angezeigt.
+5. Lege einen API-Token für deine App an und kopiere ihn. Er wird nur einmal angezeigt.
 
 ### Apache
 
-Mehr ist nicht nötig. Antwortet die API trotz richtigem Token mit 401, fehlt vermutlich die versteckte
-Datei `.htaccess`.
+Mehr ist nicht nötig.
 
 ### Nginx
 
-Führt deine Seite schon PHP aus, ist nichts weiter nötig. Sonst gehört das in den Server-Block, den PHP-Socket
-bitte anpassen:
+Führt deine Seite schon PHP aus, ist nichts weiter nötig. Sonst füge das in deinen Server-Block ein und passe
+den PHP-Socket an:
 
 ```nginx
 index index.php;
@@ -46,16 +48,39 @@ location ~ \.php$ {
 }
 ```
 
-Beide Varianten werden automatisch getestet. Adressen müssen nicht umgeschrieben werden. Bei anderen Servern
-bitte darauf achten, dass sie PHP-Dateien ausführen und nie als Text ausliefern.
+Beide Varianten werden automatisch getestet. Adressen müssen nicht umgeschrieben werden. Achte bei anderen
+Servern darauf, dass sie PHP-Dateien ausführen und nie als Text ausliefern.
 
 ### Hinter einem Proxy
 
-`config.sample.php` als `config.php` kopieren. `ipHeader` eintragen, damit die Bremse für Anmeldeversuche jeden Besucher
-einzeln zählt. Verlangt die Verwaltung HTTPS, obwohl sich der Proxy darum kümmert, auch `baseUrl` eintragen. Dann muss
-der Proxy alle Besucher auf HTTPS umleiten.
+Kopiere `config.sample.php` als `config.php` und trage ein:
+
+- `ipHeader`, zum Beispiel `X-Forwarded-For`, damit die Begrenzung der Anmeldeversuche jeden Besucher einzeln zählt.
+  Das ist nur sicher, wenn alle Anfragen über den Proxy kommen.
+- `baseUrl`, wenn die Links deiner Listen eine falsche Adresse enthalten oder die Verwaltung HTTPS verlangt, obwohl
+  sich der Proxy darum kümmert. Der Proxy muss dann alle Besucher auf HTTPS umleiten.
+
+### Aktualisieren
+
+1. Sichere den Ordner `data` und, falls vorhanden, `config.php`.
+2. Lade die neue Version über die alte. **Lösche den alten Ordner nicht vorher**, denn in `data` liegen dein Konto,
+   deine Tokens und deine Listen.
+
+Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Changelog](CHANGELOG.md) (auf Englisch).
+
+### Wenn etwas nicht klappt
+
+| Das siehst du | Das hilft |
+| --- | --- |
+| „Bitte HTTPS benutzen“ oder Status 403 | Öffne die Adresse mit `https://` am Anfang. |
+| „Der Ordner data ist nicht beschreibbar“ | Gib PHP Schreibrechte für `data`, im Dateimanager deines Hosters oder per FTP. |
+| „Zu viele Versuche“ | Warte 15 Minuten oder lösche die Dateien `data/attempts-….php`. |
+| Status 401 trotz richtigem Token | Prüfe, ob die versteckte Datei `.htaccess` hochgeladen ist (Apache). |
+| Bring! zeigt keine Zutaten | Der Server von Bring! muss die Seite öffnen können. Localhost, Heimnetze und Ordner mit Passwortschutz erreicht er nicht. |
 
 ## Benutzen
+
+Setze deine Adresse und deinen Token ein. Das Beispiel ist für die Kommandozeile von macOS und Linux.
 
 ```sh
 curl https://example.org/bring-import/api/lists.php \
@@ -79,10 +104,14 @@ Die Antwort enthält `bringUrl`. Diesen Link auf dem Handy öffnen.
 | `items[].name` | ja | Der Artikel, ohne Menge |
 | `items[].amount` | nein | Zahl |
 | `items[].unit` | nein | Freier Text wie `g` oder `ml`, nur zusammen mit `amount` |
-| `items[].note` | nein | Zusatz |
+| `items[].note` | nein | Zusätzliche Angabe, zum Beispiel `frisch` |
 | `expiresInHours` | nein | 1 bis 168, Standard 24 |
 
 Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) (auf Englisch).
+
+**Kompatibilität:** Innerhalb einer Hauptversion funktionieren bestehende Felder und Adressen weiter. Neue freiwillige
+Felder können in Anfragen und Antworten dazukommen. Ignoriere deshalb Felder in Antworten, die du nicht kennst.
+Unbekannte Felder in Anfragen werden abgelehnt, damit Tippfehler auffallen.
 
 ## Die Seiten
 
@@ -95,12 +124,12 @@ Beide Seiten erscheinen je nach Browser auf Deutsch oder Englisch.
 ## Sicherheit
 
 - Passwörter und Tokens werden nur als Hash gespeichert. Nach fünf Fehlversuchen ist die Anmeldung für diesen
-  Anschluss 15 Minuten gesperrt.
+  Anschluss bis zu 15 Minuten gesperrt.
 - Jeder gültige Token darf alle Listen anlegen, auflisten und löschen. Gib ihn nur Apps, denen du vertraust.
 - **Verwaltung abschalten**, wenn du sie nicht brauchst: Dann kann sich niemand anmelden, und deine Apps funktionieren
   weiter. Zum Einschalten löschst du auf dem Webspace `data/admin-off.php`. Über das Web geht das nicht.
-- **Passwort vergessen?** Lösche auf dem Webspace `data/account.php` und öffne die Verwaltung. Dann kannst du ein neues
-  Konto anlegen. Tokens und Listen bleiben erhalten.
+- **Passwort vergessen?** Lösche auf dem Webspace `data/account.php` und öffne die Verwaltung. Dann kannst du mit
+  einem neuen Code aus `data/setup-code.php` ein neues Konto anlegen. Tokens und Listen bleiben erhalten.
 
 ## Wo liegen die Daten?
 
@@ -110,6 +139,18 @@ Liste oder die Verwaltung öffnet oder die nächste Liste angelegt wird.
 
 Wer die Adresse einer Liste kennt, kann sie bis zum Ablauf lesen. Schreibe deshalb nichts Privates hinein.
 Beim Import liest der Server von Bring! die Seite der Liste.
+
+## Datenschutz
+
+Betreibst du Bring Import, bist du dafür verantwortlich. Das wird gespeichert oder protokolliert:
+
+- ein Cookie für die Anmeldung in der Verwaltung, Besucher von Listen bekommen keins
+- nach einem Fehlversuch bei der Anmeldung ein Hash der IP-Adresse in `data/attempts-….php`, gelöscht bei einem der
+  nächsten Versuche, und die IP-Adresse im Fehlerprotokoll von PHP
+- die Listen selbst, bis sie ablaufen
+
+Dein Webserver protokolliert möglicherweise zusätzlich jeden Aufruf, auch die Adressen der Listen. Die Seiten laden
+nichts von anderen Servern.
 
 ## Mitmachen
 

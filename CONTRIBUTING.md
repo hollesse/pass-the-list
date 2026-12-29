@@ -16,6 +16,8 @@ composer test
 `composer test:unit` runs only the unit tests. The integration tests start the application with the built-in PHP
 server and talk to it over HTTP.
 
+Check the API description with `npx @redocly/cli@1 lint openapi.yaml`.
+
 The CI pipeline runs the same tests with several PHP versions and checks [openapi.yaml](openapi.yaml). It also
 tests the application behind Apache and Nginx. With Docker you can do that locally:
 
@@ -32,6 +34,19 @@ php -S localhost:8080 -t app
 
 Bring! can only import lists from a public address, not from localhost.
 
+## Where to find what
+
+| Path | Content |
+| --- | --- |
+| `app/` | The application, exactly what people upload |
+| `app/api/`, `app/lists/`, `app/admin/` | Entry points: API, public pages, admin pages |
+| `app/src/functions.php` | Pure functions without side effects, covered by unit tests |
+| `app/src/app.php`, `auth.php`, `page.php` | Storage and JSON, account and tokens, HTML frame and texts |
+| `website/` | Project website and design system |
+| `tests/` | Unit tests, HTTP tests and the test behind real web servers |
+
+Stored files in `app/data` survive updates. If you add a field to them, the code has to cope with files without it.
+
 ## Pull requests
 
 - Add a test for new behaviour and keep [openapi.yaml](openapi.yaml) in sync with the code.
@@ -42,5 +57,6 @@ Bring! can only import lists from a public address, not from localhost.
 
 ## Releases
 
-Move the entries in `CHANGELOG.md` to the new version and publish a release on GitHub with a tag such as `v1.0.0`.
+Set the new version in `app/src/app.php` and `openapi.yaml`, move the entries in `CHANGELOG.md` to it and publish a
+release on GitHub with a tag such as `v1.0.0`. Tag and version have to match.
 The pipeline runs the tests again and attaches the ZIP file to the release.

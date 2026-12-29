@@ -1,0 +1,4 @@
+contact_links:
+  - name: Report a security issue
+    url: https://github.com/hollesse/bring-import/security/advisories/new
+    about: Please report security issues here, not in a public issue.

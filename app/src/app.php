@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 // Shared by all entry points: configuration, stored files and JSON answers.
 
+// The release workflow checks that the tag has the same version.
+const VERSION = '1.0.0';
+
 require __DIR__ . '/functions.php';
 require __DIR__ . '/auth.php';
 
@@ -11,15 +14,21 @@ const DATA_DIR = __DIR__ . '/../data';
 const GUARD = "<?php exit; ?>\n";
 
 ini_set('display_errors', '0');
+umask(0077); // files are private from the start, other customers of the hosting cannot read them
 header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store');
 set_exception_handler(function (Throwable $e): void {
-    // Without the stack trace, it could contain passwords.
-    error_log("bring-import: {$e->getMessage()} in {$e->getFile()}:{$e->getLine()}");
-    problem(500, 'Internal error');
+    logError($e);
+    problem(500, 'Internal error', 'The error log of the web hosting contains the cause.');
 });
+
+/** Without the stack trace, it could contain passwords. */
+function logError(Throwable $e): void
+{
+    error_log("bring-import: {$e->getMessage()} in {$e->getFile()}:{$e->getLine()}");
+}
 
 function config(string $key): string
 {
@@ -52,7 +61,6 @@ function writeEntry(string $file, array $entry, string $mode = 'w'): bool
     if (!$handle) {
         return false;
     }
-    @chmod($file, 0600);
     $done = fwrite($handle, $content) === strlen($content);
     fclose($handle);
     if (!$done) {

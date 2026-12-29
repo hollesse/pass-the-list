@@ -7,7 +7,7 @@ const MAX_ITEMS = 200;
 const DEFAULT_HOURS = 24;
 const MAX_HOURS = 168;
 const MIN_PASSWORD = 12;
-const MAX_PASSWORD = 72;
+const MAX_PASSWORD = 72; // bytes
 
 /** @return array{0: array, 1: list<array{pointer: string, message: string}>} */
 function validate(mixed $body): array
@@ -221,10 +221,10 @@ function formToken(string $session): string
     return hash_hmac('sha256', 'form', $session);
 }
 
-/** bcrypt ignores everything after 72 bytes or a null byte, so such passwords are not accepted. */
+/** At least 12 characters. bcrypt ignores everything after 72 bytes or a null byte, so such passwords are not accepted. */
 function isPasswordAllowed(string $password): bool
 {
-    return strlen($password) >= MIN_PASSWORD && strlen($password) <= MAX_PASSWORD && !str_contains($password, "\0");
+    return preg_match_all('/./su', $password) >= MIN_PASSWORD && strlen($password) <= MAX_PASSWORD && !str_contains($password, "\0");
 }
 
 /** Text from a form in one line, or null if it is empty, too long or not valid. */

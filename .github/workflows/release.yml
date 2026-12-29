@@ -17,10 +17,15 @@ jobs:
       TAG: ${{ github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v7
+      - name: Check that the application has the version of the tag
+        run: grep -qF "const VERSION = '${TAG#v}';" app/src/app.php
       - name: Package the application
         run: |
           cp -r app bring-import
           cp LICENSE CHANGELOG.md README.md README.de.md openapi.yaml bring-import/
+          # These files and pictures are not part of the ZIP file.
+          sed -i -e 's#](\(CONTRIBUTING\|SECURITY\)\.md)#](https://github.com/hollesse/bring-import/blob/main/\1.md)#g' \
+            -e 's#src="website/#src="https://hollesse.github.io/bring-import/#g' bring-import/README*.md
           zip -r "bring-import-$TAG.zip" bring-import
       - name: Attach the ZIP file to the release
         env:

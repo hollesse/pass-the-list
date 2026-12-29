@@ -17,10 +17,16 @@ abstract class ServerTestCase extends TestCase
     {
         self::$dir = sys_get_temp_dir() . '/bring-import-' . bin2hex(random_bytes(4));
         $app = dirname(__DIR__, 2) . '/app';
-        foreach (['', '/src', '/assets', '/admin', '/lists', '/api', '/data'] as $folder) {
-            mkdir(self::$dir . $folder, 0700);
-            foreach ($folder === '/data' ? [] : array_filter(glob("$app$folder/*"), 'is_file') as $file) {
-                copy($file, self::$dir . $folder . '/' . basename($file));
+        mkdir(self::$dir, 0700);
+        mkdir(self::$dir . '/data', 0700);
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($app, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST,
+        );
+        foreach ($files as $file) {
+            $target = self::$dir . '/' . $files->getSubPathname();
+            if (!str_starts_with($files->getSubPathname(), 'data')) {
+                $file->isDir() ? mkdir($target, 0700) : copy($file->getPathname(), $target);
             }
         }
         $socket = stream_socket_server('tcp://127.0.0.1:0');
@@ -28,7 +34,7 @@ abstract class ServerTestCase extends TestCase
         fclose($socket);
         self::$base = "http://$address";
         self::$server = proc_open(
-            [PHP_BINARY, '-S', $address, '-t', self::$dir],
+            [PHP_BINARY, '-d', 'opcache.enable_cli=0', '-S', $address, '-t', self::$dir],
             [1 => ['file', self::$dir . '/server.log', 'a'], 2 => ['file', self::$dir . '/server.log', 'a']],
             $pipes,
         );
@@ -58,6 +64,7 @@ abstract class ServerTestCase extends TestCase
 
     protected function setUp(): void
     {
+        clearstatcache();
         @unlink(self::$dir . '/config.php');
         array_map('unlink', glob(self::$dir . '/data/*'));
     }

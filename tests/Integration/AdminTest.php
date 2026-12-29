@@ -48,6 +48,7 @@ final class AdminTest extends ServerTestCase
             'short password' => ['admin', 'elevenchars'],
             'password longer than bcrypt reads' => ['admin', str_repeat('a', 73)],
             'null byte' => ['admin', "a-long\0password"],
+            'eleven umlauts' => ['admin', str_repeat('ä', 11)],
             'no user' => [' ', 'a-long-password'],
         ];
     }
@@ -101,7 +102,7 @@ final class AdminTest extends ServerTestCase
     public static function wrongLogins(): array
     {
         return [
-            'password' => [['password' => 'wrong'] + self::LOGIN],
+            'password' => [['password' => 'a-wrong-password'] + self::LOGIN],
             'user' => [['user' => 'other'] + self::LOGIN],
             'user in other case' => [['user' => 'ADMIN'] + self::LOGIN],
             'arrays' => [['user' => ['admin'], 'password' => ['a-long-password']]],
@@ -170,7 +171,7 @@ final class AdminTest extends ServerTestCase
         $this->signUp();
         $this->cookie = '';
         for ($i = 0; $i < 5; $i++) {
-            self::assertSame(403, $this->submit(['password' => 'wrong'] + self::LOGIN)['status']);
+            self::assertSame(403, $this->submit(['password' => 'a-wrong-password'] + self::LOGIN)['status']);
         }
         self::assertSame(429, $this->submit(self::LOGIN)['status'], 'Even the right password has to wait');
         self::assertSame(429, $this->submit(self::LOGIN, ['X-Forwarded-For: 192.0.2.1'])['status']);
@@ -187,7 +188,7 @@ final class AdminTest extends ServerTestCase
         file_put_contents(self::$dir . '/config.php', "<?php return ['ipHeader' => 'X-Forwarded-For'];");
         for ($i = 0; $i < 6; $i++) {
             $this->cookie = '';
-            $last = $this->submit(['password' => 'wrong'] + self::LOGIN, ["X-Forwarded-For: 192.0.2.$i, 198.51.100.1"]);
+            $last = $this->submit(['password' => 'a-wrong-password'] + self::LOGIN, ["X-Forwarded-For: 192.0.2.$i, 198.51.100.1"]);
         }
         self::assertSame(429, $last['status']);
         self::assertSame(303, $this->submit(self::LOGIN, ['X-Forwarded-For: 198.51.100.2'])['status']);
@@ -257,6 +258,85 @@ final class AdminTest extends ServerTestCase
     public static function badTokens(): array
     {
         return ['no name' => [['name' => ' ']], 'long name' => [['name' => str_repeat('a', 61)]], 'days' => [['days' => '31']], 'text' => [['days' => '30x']]];
+    }
+
+    public function testEscapesEveryText(): void
+    {
+        $evil = '"><b>x';
+        self::assertStringNotContainsString($evil, $this->submit(['code' => 'x', 'user' => $evil, 'password' => 'a-long-password'])['body']);
+        $this->signUp();
+        $page = $this->submit(['action' => 'create-token', 'name' => $evil, 'days' => '30'] + $this->form(), page: '?page=tokens')['body'];
+        self::assertStringContainsString('&gt;&lt;b&gt;x', $page);
+        self::assertStringNotContainsString($evil, $page);
+
+        $this->cookie = '';
+        $page = $this->submit(['user' => $evil, 'password' => 'a-wrong-password'])['body'];
+        self::assertStringContainsString('&gt;&lt;b&gt;x', $page);
+        self::assertStringNotContainsString($evil, $page);
+    }
+
+    #[DataProvider('validities')]
+    public function testTokensAreValidAsLongAsChosen(string $days, ?int $seconds): void
+    {
+        $this->signUp();
+        $this->submit(['action' => 'create-token', 'name' => 'App', 'days' => $days] + $this->form());
+        $token = $this->stored(glob($this->data('token-*'))[0]);
+
+        self::assertSame($seconds, $token['expires'] === null ? null : $token['expires'] - $token['created']);
+    }
+
+    public static function validities(): array
+    {
+        return [['30', 2592000], ['90', 7776000], ['365', 31536000], ['0', null]];
+    }
+
+    public function testActivityExtendsTheSession(): void
+    {
+        $this->signUp();
+        [$session] = glob($this->data('session-*'));
+        touch($session, time() - 3500);
+        $this->open();
+        clearstatcache();
+
+        self::assertGreaterThan(time() - 60, filemtime($session));
+    }
+
+    public function testCleansUpOldFiles(): void
+    {
+        $this->signUp();
+        foreach (['session-old' => 3601, 'attempts-old' => 901, 'session-new' => 60, 'attempts-new' => 60] as $name => $age) {
+            touch($this->data($name), time() - $age);
+        }
+        $this->cookie = '';
+        $this->submit(self::LOGIN);
+
+        self::assertFileDoesNotExist($this->data('session-old'));
+        self::assertFileDoesNotExist($this->data('attempts-old'));
+        self::assertFileExists($this->data('session-new'));
+        self::assertFileExists($this->data('attempts-new'));
+    }
+
+    public function testExplainsAFolderWithoutWriteAccess(): void
+    {
+        chmod(self::$dir . '/data', 0500);
+        if (is_writable(self::$dir . '/data')) {
+            self::markTestSkipped('root may write everywhere');
+        }
+        $page = $this->open();
+        chmod(self::$dir . '/data', 0700);
+
+        self::assertSame(500, $page['status']);
+        self::assertStringContainsString('The data folder is not writable', $page['body']);
+    }
+
+    public function testExplainsATypingErrorInTheConfiguration(): void
+    {
+        file_put_contents(self::$dir . '/config.php', "<?php return ['baseUrl' => 'x;");
+        $page = $this->open();
+
+        self::assertSame(500, $page['status']);
+        self::assertStringContainsString('<h1>Something went wrong</h1>', $page['body']);
+        self::assertStringNotContainsString('config.php:', $page['body']);
     }
 
     public function testShowsAndDeletesLists(): void
@@ -346,6 +426,11 @@ final class AdminTest extends ServerTestCase
     {
         self::assertSame(1, preg_match('/name="form" value="([^"]+)"/', $this->open()['body'], $match));
         return ['form' => $match[1]];
+    }
+
+    private function stored(string $file): array
+    {
+        return json_decode(explode("\n", file_get_contents($file), 2)[1], true);
     }
 
     private function data(string $name): string

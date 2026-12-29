@@ -9,6 +9,10 @@ info:
     The page of a list is public, because the Bring! server has to read it.
     It expires after the chosen time. The API requires a token,
     which you create on the admin page.
+
+    Any request can also be answered with 405 (method not allowed, see the `Allow` header) or
+    500 (internal error), both as defined in RFC 9457. Within a major version, new optional fields
+    may be added. Ignore response fields that you do not know.
   license:
     name: MIT
     identifier: MIT

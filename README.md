@@ -12,6 +12,8 @@ Bring! can import ingredients from public recipe pages. Bring Import creates suc
 do not have one: from apps, scripts or several recipes at once. You send a list to a small API and get
 back a link that opens it in Bring!.
 
+You need an app or a script that sends the lists. There is no form for typing them in.
+
 - Runs on simple web hosting with PHP, with Apache or Nginx and without a database server
 - No Bring! account or password required
 - Every app gets its own API token, with or without an expiry date
@@ -23,8 +25,9 @@ back a link that opens it in Bring!.
 
 You need public web hosting with HTTPS and PHP 8.1 or newer.
 
-1. Download the [latest release](https://github.com/hollesse/bring-import/releases/latest) and unpack it.
-2. Upload everything to your web hosting, including the `.htaccess` files.
+1. Download `bring-import-v….zip` from the [latest release](https://github.com/hollesse/bring-import/releases/latest),
+   not “Source code”, and unpack it.
+2. Upload the folder `bring-import` to your web hosting, including the hidden `.htaccess` files.
 3. Make sure PHP can write to the `data` folder.
 4. Open `https://example.org/bring-import/admin/` and create your admin account. The setup code it asks for is in
    the file `data/setup-code.php` on your web hosting. It proves that the installation is yours.
@@ -32,8 +35,7 @@ You need public web hosting with HTTPS and PHP 8.1 or newer.
 
 ### Apache
 
-Nothing else to do. If the API answers 401 although the token is correct, check that the hidden file `.htaccess`
-has been uploaded.
+Nothing else to do.
 
 ### Nginx
 
@@ -55,11 +57,34 @@ PHP files and never delivers them as text.
 
 ### Behind a proxy
 
-Copy `config.sample.php` to `config.php`. Set `ipHeader`, so that the limit for sign-in attempts counts every visitor
-separately. If the admin page asks for HTTPS although the proxy handles it, also set `baseUrl`. In that case the proxy
-has to redirect all visitors to HTTPS.
+Copy `config.sample.php` to `config.php` and set:
+
+- `ipHeader`, for example `X-Forwarded-For`, so that the limit for sign-in attempts counts every visitor separately.
+  Only set it if all requests come through the proxy.
+- `baseUrl`, if the links of your lists contain a wrong address or the admin page asks for HTTPS although the proxy
+  handles it. The proxy has to redirect all visitors to HTTPS then.
+
+### Updating
+
+1. Make a copy of the folder `data` and, if you have one, of `config.php`.
+2. Upload the new version over the old one. **Do not delete the old folder first**, `data` holds your account, your
+   tokens and your lists.
+
+The settings page shows which version is running. The [changelog](CHANGELOG.md) says what is new.
+
+### If something does not work
+
+| What you see | What to do |
+| --- | --- |
+| “Please use HTTPS” or status 403 | Open the address with `https://` in front. |
+| “The data folder is not writable” | Give PHP write access to `data` in the file manager of your hosting or with FTP. |
+| “Too many attempts” | Wait 15 minutes, or delete the files `data/attempts-….php`. |
+| Status 401 although the token is correct | Check that the hidden file `.htaccess` has been uploaded (Apache). |
+| Bring! shows no ingredients | The Bring! server must be able to open the page. It cannot reach localhost, home networks or folders with password protection. |
 
 ## Usage
+
+Replace the address and `TOKEN` with your own. The example is for the command line of macOS and Linux.
 
 ```sh
 curl https://example.org/bring-import/api/lists.php \
@@ -88,6 +113,10 @@ The response contains `bringUrl`. Open that link on your phone.
 
 Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yaml).
 
+**Compatibility:** within a major version, existing fields and addresses keep working. New optional fields may be
+added to requests and responses, so please ignore response fields that you do not know. Unknown request fields are
+rejected, so that typing errors do not go unnoticed.
+
 ## The pages
 
 - **`lists/?id=…`** is the public page of a list. Bring! reads it, and people get a readable list with a button
@@ -98,13 +127,13 @@ Both pages appear in English or German, depending on the browser.
 
 ## Security
 
-- Passwords and tokens are only stored as hashes. After five failed attempts, signing in is blocked for 15 minutes
-  for that connection.
+- Passwords and tokens are only stored as hashes. After five failed attempts, signing in is blocked for up to
+  15 minutes for that connection.
 - Every valid token can create, list and delete all lists. Only give one to apps that you trust.
 - **Switch the admin page off** when you do not need it. Nobody can sign in then, and your apps keep working. To
   switch it on again, delete `data/admin-off.php` on your web hosting. The web offers no way back.
 - **Forgot your password?** Delete `data/account.php` on your web hosting and open the admin page. You can then create
-  a new account. Your tokens and lists stay.
+  a new account with a new code from `data/setup-code.php`. Your tokens and lists stay.
 
 ## Where is the data stored?
 
@@ -114,6 +143,18 @@ the list or the admin page, or when the next list is created.
 
 Anyone who knows the address of a list can read it until it expires, so do not put private information
 into a list. When a list is imported, the Bring! server reads its page.
+
+## Privacy
+
+If you run Bring Import, you are responsible for it. This is what it stores or logs:
+
+- a cookie for signing in to the admin page, visitors of lists get none
+- after a failed sign-in, a hash of the IP address in `data/attempts-….php`, deleted at one of the next attempts, and
+  the IP address in the error log of PHP
+- the lists themselves, until they expire
+
+Your web server may also log every request, including the addresses of the lists. The pages load nothing from other
+servers.
 
 ## Contributing
 

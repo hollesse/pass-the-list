@@ -45,9 +45,9 @@ function setupCode(): ?string
     if ($handle = @fopen($file, 'x')) {
         fwrite($handle, GUARD . 'Setup code: ' . implode('-', str_split(bin2hex(random_bytes(8)), 4)) . "\n");
         fclose($handle);
-        // Hidden from other customers of the hosting, unless you upload files as another user than PHP.
-        if (fileowner($file) === fileowner(DATA_DIR)) {
-            chmod($file, 0600);
+        // Where PHP runs as another user than the one who uploads files, that user must be able to read the code.
+        if (fileowner($file) !== fileowner(DATA_DIR)) {
+            chmod($file, 0644);
         }
     }
     return preg_match('/^Setup code: ([a-f0-9-]{19})$/m', (string) @file_get_contents($file), $m) ? $m[1] : null;
@@ -180,7 +180,7 @@ function createToken(string $name, int $days): ?string
     return $token;
 }
 
-/** All tokens, newest first, including expired ones. */
+/** All tokens, newest first, including expired ones. The file time is the last use, so restoring a backup can change it. */
 function allTokens(): array
 {
     $tokens = [];
@@ -208,7 +208,8 @@ function hasValidToken(): bool
     $token = bearerToken($_SERVER);
     $file = $token === null ? null : tokenFile(hash('sha256', $token));
     $entry = $file === null ? null : readEntry($file);
-    if (!$entry || ($entry['expires'] !== null && $entry['expires'] <= time())) {
+    // A token without the field "expires" is damaged and not valid.
+    if (!$entry || !array_key_exists('expires', $entry) || ($entry['expires'] !== null && $entry['expires'] <= time())) {
         return false;
     }
     @touch($file);
