@@ -122,6 +122,10 @@ The response contains two links:
 | `items[].unit` | no | Free text such as `g` or `ml`, only together with `amount` |
 | `items[].note` | no | Extra information |
 | `expiresInHours` | no | 1 to 720 (30 days), default 24 |
+| `language` | no | Language of the page, `en` or `de`, default `en` |
+
+If an item appears more than once, its amounts are added up, in singular and plural: 1 `can` and 1 `can` become
+“2 cans”.
 
 Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yaml).
 
@@ -135,7 +139,8 @@ rejected, so that typing errors do not go unnoticed.
   for Bring!.
 - **`admin/`** has a page for the current lists, one for the API tokens and one for settings.
 
-Both pages appear in English or German, depending on the browser.
+The page of a list has the language you chose for it, no matter who opens it. The admin pages follow the browser until
+you choose a language there.
 
 ## Security
 
@@ -160,7 +165,7 @@ into a list. When a list is imported, the Bring! server reads its page.
 
 If you run Bring Import, you are responsible for it. This is what it stores or logs:
 
-- a cookie for signing in to the admin page, visitors of lists get none
+- cookies for signing in to the admin page and for its language, visitors of lists get none
 - after a failed sign-in, a hash of the IP address in `data/attempts-….php`, deleted at one of the next attempts, and
   the IP address in the error log of PHP
 - the lists themselves, until they expire

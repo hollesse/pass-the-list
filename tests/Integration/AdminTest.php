@@ -406,9 +406,38 @@ final class AdminTest extends ServerTestCase
             'long item' => [['items' => [str_repeat('a', 201)]], 'At most 200 items'],
             'too many items' => [['items' => array_fill(0, 201, 'a')], 'At most 200 items'],
             'other duration' => [['days' => '31'], 'That did not work'],
+            'other language' => [['language' => 'fr'], 'That did not work'],
             'keep without a list' => [['days' => 'keep'], 'That did not work'],
             'expired list' => [['id' => str_repeat('a', 32)], 'This list has expired in the meantime.'],
         ];
+    }
+
+    public function testTheAdminPageRemembersItsLanguage(): void
+    {
+        $this->signUp();
+        $answer = $this->call('GET', '/admin/?page=tokens&language=de', headers: ["Cookie: $this->cookie"]);
+        self::assertContains('Location: ./?page=tokens', $answer['headers']);
+        self::assertSame(1, preg_match('~^Set-Cookie: (bring-import-language=de); .*path=/admin/; HttpOnly; SameSite=Strict~mi', implode("\n", $answer['headers']), $match));
+
+        $this->cookie .= "; $match[1]";
+        self::assertStringContainsString('<html lang="de">', $this->open()['body']);
+        self::assertStringContainsString('<option value="de" selected>', $this->open('edit')['body']);
+
+        $this->cookie = str_replace('=de', '=fr', $this->cookie);
+        self::assertStringContainsString('<html lang="en">', $this->open()['body']);
+        self::assertSame(200, $this->open('lists&language=fr')['status']);
+    }
+
+    public function testAListKeepsItsLanguageWhenItIsEdited(): void
+    {
+        $this->signUp();
+        $this->saveList(['title' => 'Grillen', 'items' => ['Kohle'], 'days' => '1', 'language' => 'de']);
+        $id = $this->stored(glob($this->data('list-*'))[0])['id'];
+
+        self::assertStringContainsString('<option value="de" selected>', $this->open("edit&id=$id")['body']);
+        self::assertContains("Location: ./?page=edit&id=$id", $this->open("edit&id=$id&language=de")['headers']);
+        $this->saveList(['id' => $id, 'title' => 'Barbecue', 'items' => ['Charcoal'], 'days' => 'keep', 'language' => 'en']);
+        self::assertSame('en', $this->stored(glob($this->data('list-*'))[0])['language']);
     }
 
     public function testUnknownListsCannotBeEdited(): void
@@ -497,7 +526,7 @@ final class AdminTest extends ServerTestCase
 
     private function saveList(array $fields): array
     {
-        return $this->submit($fields + ['action' => 'save-list'] + $this->form(), page: '?page=edit');
+        return $this->submit($fields + ['action' => 'save-list', 'language' => 'en'] + $this->form(), page: '?page=edit');
     }
 
     private function stored(string $file): array

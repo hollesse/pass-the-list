@@ -98,6 +98,7 @@ curl https://example.org/bring-import/api/lists.php \
   -H 'Content-Type: application/json' \
   -d '{
     "title": "Einkaufsliste",
+    "language": "de",
     "items": [
       { "name": "Karotten", "amount": 500, "unit": "g" },
       { "name": "Eier", "amount": 6 },
@@ -119,6 +120,10 @@ Die Antwort enthält zwei Links:
 | `items[].unit` | nein | Freier Text wie `g` oder `ml`, nur zusammen mit `amount` |
 | `items[].note` | nein | Zusätzliche Angabe, zum Beispiel `frisch` |
 | `expiresInHours` | nein | 1 bis 720 (30 Tage), Standard 24 |
+| `language` | nein | Sprache der Seite, `de` oder `en`, Standard `en` |
+
+Kommt ein Artikel mehrfach vor, werden die Mengen addiert, auch bei Einzahl und Mehrzahl: 1 `Dose` und 1 `Dose`
+werden zu „2 Dosen“.
 
 Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) (auf Englisch).
 
@@ -132,7 +137,8 @@ Unbekannte Felder in Anfragen werden abgelehnt, damit Tippfehler auffallen.
   Liste mit einem Knopf für Bring!.
 - **`admin/`** hat je eine Seite für die aktuellen Listen, die API-Tokens und die Einstellungen.
 
-Beide Seiten erscheinen je nach Browser auf Deutsch oder Englisch.
+Die Seite einer Liste hat die Sprache, die du für sie gewählt hast, egal wer sie öffnet. Die Verwaltung richtet sich
+nach dem Browser, bis du dort eine Sprache wählst.
 
 ## Sicherheit
 
@@ -157,7 +163,7 @@ Beim Import liest der Server von Bring! die Seite der Liste.
 
 Betreibst du Bring Import, bist du dafür verantwortlich. Das wird gespeichert oder protokolliert:
 
-- ein Cookie für die Anmeldung in der Verwaltung, Besucher von Listen bekommen keins
+- Cookies für die Anmeldung und die Sprache der Verwaltung, Besucher von Listen bekommen keins
 - nach einem Fehlversuch bei der Anmeldung ein Hash der IP-Adresse in `data/attempts-….php`, gelöscht bei einem der
   nächsten Versuche, und die IP-Adresse im Fehlerprotokoll von PHP
 - die Listen selbst, bis sie ablaufen

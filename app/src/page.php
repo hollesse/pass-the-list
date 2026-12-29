@@ -24,7 +24,7 @@ const TEXTS = [
         'newList' => 'New list', 'edit' => 'Edit list', 'change' => 'Edit', 'save' => 'Save', 'title' => 'Name', 'titleExample' => 'Barbecue on Saturday',
         'items' => 'Items', 'item' => 'Item', 'newItem' => 'New item', 'addItem' => 'Add', 'remove' => 'Remove', 'itemExample' => '500 g carrots',
         'itemsText' => 'Enter adds the item. If you paste several lines, each one becomes an item.',
-        'availableFor' => 'Available for', 'keep' => 'As before, another %s',
+        'language' => 'Language', 'pageLanguage' => 'Language of the page', 'availableFor' => 'Available for', 'keep' => 'As before, another %s',
         'listSaved' => 'The list has been saved. Now you can share it.',
         'incomplete' => 'Please enter a name and at least one item.', 'tooLong' => 'At most 200 items are possible, with up to 200 characters each.',
         'listGone' => 'This list has expired in the meantime. If you save it, it gets a new link.',
@@ -64,7 +64,7 @@ const TEXTS = [
         'newList' => 'Neue Liste', 'edit' => 'Liste bearbeiten', 'change' => 'Bearbeiten', 'save' => 'Speichern', 'title' => 'Name', 'titleExample' => 'Grillen am Samstag',
         'items' => 'Artikel', 'item' => 'Artikel', 'newItem' => 'Neuer Artikel', 'addItem' => 'Hinzufügen', 'remove' => 'Entfernen', 'itemExample' => '500 g Karotten',
         'itemsText' => 'Mit Enter kommt der Artikel auf die Liste. Fügst du mehrere Zeilen ein, wird jede ein eigener Artikel.',
-        'availableFor' => 'Verfügbar für', 'keep' => 'Wie bisher, noch %s',
+        'language' => 'Sprache', 'pageLanguage' => 'Sprache der Seite', 'availableFor' => 'Verfügbar für', 'keep' => 'Wie bisher, noch %s',
         'listSaved' => 'Die Liste ist gespeichert. Jetzt kannst du sie teilen.',
         'incomplete' => 'Bitte gib einen Namen und mindestens einen Artikel ein.', 'tooLong' => 'Möglich sind höchstens 200 Artikel mit je bis zu 200 Zeichen.',
         'listGone' => 'Diese Liste ist inzwischen abgelaufen. Wenn du sie speicherst, bekommt sie einen neuen Link.',
@@ -94,13 +94,22 @@ const TEXTS = [
     ],
 ];
 
+const LANGUAGE_NAMES = ['en' => 'English', 'de' => 'Deutsch'];
+
 const TRASH_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
 const SHARE_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v8h14v-8"/></svg>';
 const MENU_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M3 6h18M3 12h18M3 18h18"/><path class="cross" d="M5 5l14 14M19 5L5 19"/></svg>';
 
-function language(): string
+/**
+ * The language of the page. The page of a list sets the language of the list, whoever looks at it. The admin page
+ * remembers the choice in a cookie. Everything else follows the browser.
+ */
+function language(?string $set = null): string
 {
-    return preferredLanguage($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
+    static $language = null;
+    $chosen = $_COOKIE['bring-import-language'] ?? null;
+    return $language = $set ?? $language
+        ?? (in_array($chosen, LANGUAGES, true) ? $chosen : preferredLanguage($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''));
 }
 
 function text(string $key): string

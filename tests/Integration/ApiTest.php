@@ -211,12 +211,31 @@ final class ApiTest extends ServerTestCase
         self::assertSame(['lists' => [$created]], $this->call('GET', '/api/lists.php')['json']);
     }
 
-    public function testThePageFollowsTheLanguageOfTheBrowser(): void
+    #[DataProvider('listLanguages')]
+    public function testEverybodySeesAListInItsLanguage(array $fields, string $language, string $button): void
     {
-        $path = $this->path($this->call('POST', '/api/lists.php', self::LIST));
+        $created = $this->call('POST', '/api/lists.php', $fields + self::LIST, language: 'fr');
+        self::assertSame($language, $created['json']['language']);
 
-        self::assertStringContainsString('Zu Bring! hinzufügen', $this->call('GET', $path, null, null, language: 'de')['body']);
-        self::assertStringContainsString('Add to Bring!', $this->call('GET', $path, null, null, language: 'fr')['body']);
+        foreach (['de', 'en', 'fr'] as $browser) {
+            $page = $this->call('GET', $this->path($created), null, null, language: $browser, headers: ['Cookie: bring-import-language=x'])['body'];
+            self::assertStringContainsString("<html lang=\"$language\">", $page);
+            self::assertStringContainsString($button, $page);
+        }
+    }
+
+    public static function listLanguages(): array
+    {
+        return [
+            'default' => [[], 'en', 'Add to Bring!'],
+            'English' => [['language' => 'en'], 'en', 'Add to Bring!'],
+            'German' => [['language' => 'de'], 'de', 'Zu Bring! hinzufügen'],
+        ];
+    }
+
+    public function testAMissingListFollowsTheBrowser(): void
+    {
+        self::assertStringContainsString('Diese Liste gibt es nicht mehr', $this->call('GET', '/lists/', null, null, language: 'de')['body']);
     }
 
     public function testUsesTheConfiguredAddress(): void

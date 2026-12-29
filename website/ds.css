@@ -82,6 +82,7 @@ h2.label{font-size:inherit;line-height:inherit;letter-spacing:0}
 .nav a{display:inline-flex;align-items:center;min-height:44px}
 /* Bar: navigation whose links move into a menu on small screens */
 .band .nav.bar{position:relative;margin-bottom:0} .nav.bar::after{display:none}
+.nav.bar{flex-wrap:nowrap} .nav.bar .lang{order:0}
 .menu{display:flex;align-items:center;gap:8px 28px}
 .menu a{padding-block:2px;border-block:3px solid #0000;font-weight:700;text-decoration:none}
 .menu a:hover{text-decoration:underline}
@@ -123,6 +124,6 @@ dialog .actions{justify-content:flex-end}
 .art{display:block;width:100%;height:auto;max-width:540px;margin-inline:auto}
 .art.small{max-width:340px;margin-inline:0}
 @media(max-width:820px){.wide-only{display:none}.brand{order:-2}.lang{order:-1}.nav::after{content:"";order:-1;width:100%}.split{grid-template-columns:minmax(0,1fr)}.features{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:820px){.menu-button{display:inline-flex}.menu{display:none;position:absolute;right:0;top:calc(100% + 8px);z-index:2;flex-direction:column;align-items:stretch;min-width:240px;padding:12px;border-radius:14px;background:var(--bg);box-shadow:0 6px 20px #0005}.menu.open{display:flex}.menu a{min-height:48px;padding:0 12px;border:0;border-radius:8px}.menu a[aria-current]{background:var(--sun)}.menu .button{width:100%;justify-content:center}}
+@media(max-width:920px){.nav.bar .menu-button{order:1}.menu-button{display:inline-flex}.menu{display:none;position:absolute;right:0;top:calc(100% + 8px);z-index:2;flex-direction:column;align-items:stretch;min-width:240px;padding:12px;border-radius:14px;background:var(--bg);box-shadow:0 6px 20px #0005}.menu.open{display:flex}.menu a{min-height:48px;padding:0 12px;border:0;border-radius:8px}.menu a[aria-current]{background:var(--sun)}.menu .button{width:100%;justify-content:center}}
 @media(max-width:560px){.features{grid-template-columns:minmax(0,1fr)}.nav{column-gap:6px}.nav>a:not(.brand),.nav::after{display:none}.nav .brand{font-size:17px;gap:8px}.brand img{width:32px;height:32px}.button{flex:1 1 auto;justify-content:center}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}

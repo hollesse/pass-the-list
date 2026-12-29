@@ -11,6 +11,7 @@ if (!$list) {
     sendMessage(404, text('gone'), text('goneText'), '../');
 }
 
+language($list['language']); // the same for everybody
 $title = h($list['title']);
 $summary = h(summary($list));
 $base = baseUrl(config('baseUrl'), $_SERVER, 1);

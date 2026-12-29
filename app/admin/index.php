@@ -14,6 +14,11 @@ if (isAdminOff()) {
 if (!isSafeConnection()) {
     sendMessage(403, text('unsafe'), text('unsafeText'), '../');
 }
+if (in_array($_GET['language'] ?? null, LANGUAGES, true)) {
+    sendCookie('bring-import-language', $_GET['language'], time() + 31536000);
+    header('Location: ' . currentUrl(), true, 303);
+    exit;
+}
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 if ($isPost && ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin') !== 'same-origin') {
     sendMessage(403, text('failed'), text('failedText'), '../'); // sent by another website
@@ -157,6 +162,7 @@ function showEditor(string $session): never
         'lines' => array_map(ingredientLine(...), $list['items'] ?? []),
         'days' => $list ? 'keep' : '7',
         'expires' => $list['expires'] ?? null,
+        'language' => $list['language'] ?? language(),
     ]);
 }
 
@@ -168,11 +174,13 @@ function saveEditor(string $session): never
     $clean = array_map(fn ($line) => shortText($line, 200), $lines);
     $title = shortText(field('title'), 120);
     $days = field('days');
+    $language = field('language');
     $error = match (true) {
         !$list && field('id') !== '' => 'listGone',
         $title === null || !$lines => 'incomplete',
         in_array(null, $clean, true) || count($lines) > MAX_ITEMS => 'tooLong',
         !in_array($days, array_map('strval', LIST_DAYS), true) && !($list && $days === 'keep') => 'failed',
+        !in_array($language, LANGUAGES, true) => 'failed',
         default => null,
     };
     if ($error !== null) {
@@ -182,6 +190,7 @@ function saveEditor(string $session): never
             'lines' => $lines,
             'days' => $days === 'keep' && !$list ? '7' : $days,
             'expires' => $list['expires'] ?? null,
+            'language' => $language,
         ], error: $error);
     }
 
@@ -190,9 +199,9 @@ function saveEditor(string $session): never
     $items = array_values(array_map(fn ($line) => $known[$line] ?? parseLine($line), $clean));
     if ($list) {
         $expires = $days === 'keep' ? $list['expires'] : time() + (int) $days * 86400;
-        $done = saveList(['title' => $title, 'items' => $items, 'expires' => $expires] + $list);
+        $done = saveList(['title' => $title, 'items' => $items, 'expires' => $expires, 'language' => $language] + $list);
     } else {
-        $done = createList($title, $items, (int) $days * 24) !== null;
+        $done = createList($title, $items, (int) $days * 24, $language) !== null;
     }
     redirect($done ? 'listSaved' : 'failed', 'lists');
 }

@@ -106,7 +106,13 @@ function sessionCookie(): string
 
 function sendSessionCookie(string $value, int $expires): bool
 {
-    return setcookie(sessionCookie(), $value, [
+    return sendCookie(sessionCookie(), $value, $expires);
+}
+
+/** Cookies are only sent to the admin page. */
+function sendCookie(string $name, string $value, int $expires): bool
+{
+    return setcookie($name, $value, [
         'expires' => $expires,
         'path' => parse_url(baseUrl(config('baseUrl'), $_SERVER, 1), PHP_URL_PATH) . '/admin/',
         'secure' => usesHttps(),

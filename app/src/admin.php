@@ -18,18 +18,45 @@ function pageUrl(string $page, string $message = ''): string
     return './' . ($query === '' ? '' : "?$query");
 }
 
+/** The address of the page that is open, without messages. */
+function currentUrl(): string
+{
+    $id = $_GET['id'] ?? null;
+    return pageUrl(page()) . (page() === 'edit' && isListId($id) ? "&id=$id" : '');
+}
+
+/** Changes the language of the admin page. */
+function languageMenu(): string
+{
+    $current = language();
+    $label = h(text('language'));
+    $links = implode('', array_map(function (string $code) use ($current): string {
+        $url = h(currentUrl() . (str_contains(currentUrl(), '?') ? '&' : '?') . "language=$code");
+        $name = LANGUAGE_NAMES[$code];
+        $mark = $code === $current ? ' aria-current="true"' : '';
+        return "<a href=\"$url\" lang=\"$code\" hreflang=\"$code\" aria-label=\"$name\"$mark>" . flag($code) . "$code</a>";
+    }, LANGUAGES));
+    return "<details class=\"lang\"><summary aria-label=\"$label: $current\">" . flag($current) . "$current</summary><div>$links</div></details>";
+}
+
+function flag(string $language): string
+{
+    return "<img src=\"../assets/flag-$language.svg\" alt=\"\" width=\"21\" height=\"14\">";
+}
+
 /** The page for setup and sign-in: title, error, fields and a button. */
 function sendForm(string $key, ?string $error, string $fields): never
 {
     $t = texts();
     $brand = brand('../');
+    $languages = languageMenu();
     $message = $error === null ? '' : "<p class=\"message\" role=\"alert\">{$t[$error]}</p>";
     if ($error === 'tooMany') {
         header('Retry-After: ' . ATTEMPTS_WINDOW);
     }
     sendPage(match ($error) { null => 200, 'tooMany' => 429, default => 403 }, text($key) . ' · Bring Import', '../', <<<HTML
     <main class="band sun fill">
-      <div class="nav">$brand</div>
+      <div class="nav">$brand$languages</div>
       <div class="split top">
         <form class="stack" method="post" action="./">
           <h1>{$t[$key]}</h1>
@@ -70,6 +97,7 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
     ));
     $brand = brand('../');
     $icon = MENU_ICON;
+    $languages = languageMenu();
 
     $heading = $t[$page === 'edit' && $draft['id'] === '' ? 'newList' : $page];
 
@@ -80,6 +108,7 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
         <div class="menu" id="menu">$links
           <form method="post" action="./">$hidden<button class="button" name="action" value="sign-out">{$t['signOut']}</button></form>
         </div>
+        $languages
       </nav>
     </header>
     <main class="band slim stack">
@@ -122,6 +151,10 @@ function editPage(string $hidden, array $draft): string
         $selected = $draft['days'] === (string) $days ? ' selected' : '';
         $options .= "<option value=\"$days\"$selected>" . h(dayCount($days, language())) . '</option>';
     }
+    $languages = '';
+    foreach (LANGUAGE_NAMES as $code => $name) {
+        $languages .= "<option value=\"$code\"" . ($draft['language'] === $code ? ' selected' : '') . ">$name</option>";
+    }
     $rows = implode("\n", array_map(editRow(...), $draft['lines']));
     $template = editRow('');
     $max = MAX_ITEMS;
@@ -140,7 +173,10 @@ function editPage(string $hidden, array $draft): string
         </div>
         <p class="note" id="hint">{$t['itemsText']}</p>
       </div>
-      <label class="field">{$t['availableFor']}<select name="days">$options</select></label>
+      <div class="row">
+        <label class="field">{$t['availableFor']}<select name="days">$options</select></label>
+        <label class="field">{$t['pageLanguage']}<select name="language">$languages</select></label>
+      </div>
       <div class="actions"><button class="button primary" name="action" value="save-list">{$t['save']}</button><a class="button" href="./">{$t['cancel']}</a></div>
       <template>$template</template>
     </form>

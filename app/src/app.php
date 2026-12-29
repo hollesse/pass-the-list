@@ -84,13 +84,14 @@ function readEntry(string $file): ?array
 }
 
 /** Stores a new list and returns it. Null if the folder is not writable. */
-function createList(string $title, array $items, int $hours): ?array
+function createList(string $title, array $items, int $hours, string $language): ?array
 {
     allLists(); // deletes expired lists
     $list = [
         'id' => bin2hex(random_bytes(16)),
         'title' => $title,
         'items' => $items,
+        'language' => $language,
         'created' => time(),
         'expires' => time() + $hours * 3600,
     ];

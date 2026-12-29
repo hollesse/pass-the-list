@@ -15,7 +15,7 @@ final class ListsTest extends TestCase
         [$input, $errors] = validate($body);
 
         self::assertSame([], $errors);
-        self::assertSame($expected, array_map(ingredientLine(...), mergeItems($input['items'])));
+        self::assertSame($expected, array_map(ingredientLine(...), mergeItems($input['items'], $input['language'])));
     }
 
     public static function ingredientLines(): array
@@ -60,6 +60,8 @@ final class ListsTest extends TestCase
             'unknown field' => [$list(['name' => 'a', 'quantity' => 5]), '/items/0/quantity'],
             'amount is too large' => [$list(['name' => 'a', 'amount' => 1000001]), '/items/0/amount'],
             'unknown field of the list' => [$list(['name' => 'a']) + ['x' => 1], '/x'],
+            'unknown language' => [$list(['name' => 'a']) + ['language' => 'fr'], '/language'],
+            'language is null' => [$list(['name' => 'a']) + ['language' => null], '/language'],
             'expires at once' => [['title' => 'x', 'items' => [['name' => 'a']], 'expiresInHours' => 0], '/expiresInHours'],
             'expires too late' => [['title' => 'x', 'items' => [['name' => 'a']], 'expiresInHours' => 721], '/expiresInHours'],
         ];
@@ -72,6 +74,44 @@ final class ListsTest extends TestCase
 
         self::assertSame([], $errors);
         self::assertSame(720, $input['hours']);
+    }
+
+    #[DataProvider('sums')]
+    public function testAddsUpSingularAndPlural(string $language, array $amounts, string $expected): void
+    {
+        $items = array_map(fn ($a) => ['name' => 'Test', 'amount' => $a[0], 'unit' => $a[1], 'note' => null], $amounts);
+
+        self::assertSame($expected, ingredientLine(mergeItems($items, $language)[0]));
+    }
+
+    public static function sums(): array
+    {
+        return [
+            ['de', [[1, 'Dose'], [1, 'Dose']], '2 Dosen Test'],
+            ['de', [[1, 'Dose'], [2, 'Dosen']], '3 Dosen Test'],
+            ['de', [[1, 'Glas'], [1, 'glas']], '2 Gläser Test'],
+            ['de', [[1, 'Bund'], [1, 'Bund']], '2 Bund Test'],
+            ['de', [[1, 'Liter'], [1, 'Liter']], '2 Liter Test'],
+            ['de', [[1, 'Tube'], [1, 'Tube']], '2 Tuben Test'],
+            ['en', [[1, 'tube'], [1, 'tube']], '2 tubes Test'],
+            ['en', [[1, 'Tube'], [2, 'Tuben']], '3 Tuben Test'],
+            ['en', [[2, 'Tuben'], [1, 'Tube']], '3 Tuben Test'],
+            ['en', [[1, 'can'], [2, 'cans']], '3 cans Test'],
+            ['en', [[2, 'Cans'], [1, 'can']], '3 Cans Test'],
+            ['en', [[1, 'loaf'], [1, 'loaf']], '2 loaves Test'],
+            ['en', [[0.5, 'cups'], [0.5, 'cups']], '1 cup Test'],
+            ['en', [[1, 'tsp'], [2, 'tsp']], '3 tsp Test'],
+            ['en', [[1, 'Dose'], [1, 'Dose']], '2 Dosen Test'],
+            'a single amount stays as it is' => ['en', [[2, 'can']], '2 can Test'],
+            'unknown units stay as they are' => ['en', [[1, 'keg'], [1, 'keg'], [1, 'Keg']], '2 keg Test (+ 1 Keg)'],
+            'different units' => ['en', [[1, 'can'], [1, 'jar'], [1, 'can']], '2 cans Test (+ 1 jar)'],
+            'without a unit' => ['en', [[1, null], [1, null]], '2 Test'],
+        ];
+    }
+
+    public function testEveryLanguageHasUnits(): void
+    {
+        self::assertEqualsCanonicalizing(['metric', ...LANGUAGES], array_keys(UNITS));
     }
 
     #[DataProvider('typedLines')]
@@ -128,7 +168,8 @@ final class ListsTest extends TestCase
     public static function units(): array
     {
         $german = 'mg g kg ml cl dl l Gramm Kilo Kilogramm Pfund Milliliter Liter EL TL Esslöffel Teelöffel Tasse Tassen Prise Prisen Msp '
-            . 'Messerspitze Handvoll Stk Stück Paar Portionen Pck Pkg Packung Packungen Päckchen Paket Schachtel Karton Dose Dosen Glas Gläser '
+            . 'Messerspitze Messerspitzen Pfunde Kilos Stücke Portion Pakete Schachteln Kartons Tuben Netze Säcke Kisten Kästen Bunde Bünde Knollen Dutzend '
+            . 'Handvoll Stk Stück Paar Portionen Pck Pkg Packung Packungen Päckchen Paket Schachtel Karton Dose Dosen Glas Gläser '
             . 'Becher Flasche Flaschen Beutel Tüte Tüten Tube Netz Sack Kiste Kasten Rolle Rollen Tafel Tafeln Riegel Würfel Bund Kopf Köpfe '
             . 'Knolle Zehe Zehen Stange Stangen Zweig Zweige Blatt Blätter Scheibe Scheiben';
         $english = 'gram grams kilo kilos kilogram kilograms milliliter milliliters millilitre millilitres liter liters litre litres oz ounce '
@@ -136,8 +177,8 @@ final class ListsTest extends TestCase
             . 'gallons pinch pinches dash dashes handful handfuls pc pcs piece pieces pair pairs dozen stick sticks pack packs packet packets '
             . 'package packages box boxes carton cartons can cans tin tins jar jars bottle bottles bag bags tub tubs tube tubes sachet sachets '
             . 'case cases crate crates roll rolls bar bars loaf loaves bunch bunches head heads clove cloves stalk stalks sprig sprigs leaf leaves '
-            . 'slice slices ear ears';
-        $units = [...explode(' ', "$german $english"), 'fl oz', 'fluid ounces'];
+            . 'slice slices ear ears dozens ozs tsps tbsps pts qts gals pkg pkgs';
+        $units = [...explode(' ', "$german $english"), 'fl oz', 'fluid ounce', 'fluid ounces', 'Hände voll'];
         return array_combine($units, array_map(fn ($unit) => [$unit], $units));
     }
 

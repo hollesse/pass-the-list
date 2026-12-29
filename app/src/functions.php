@@ -6,6 +6,7 @@ declare(strict_types=1);
 const MAX_ITEMS = 200;
 const DEFAULT_HOURS = 24;
 const MAX_HOURS = 720;
+const LANGUAGES = ['en', 'de']; // the first one is the default
 const MIN_PASSWORD = 12;
 const MAX_PASSWORD = 72; // bytes
 
@@ -39,11 +40,15 @@ function validate(mixed $body): array
         $fail('', 'Must be a JSON object');
         return [[], $errors];
     }
-    $unknown($body, ['title', 'items', 'expiresInHours'], '');
+    $unknown($body, ['title', 'items', 'expiresInHours', 'language'], '');
     $title = $text($body, 'title', 120, '', true);
     $hours = property_exists($body, 'expiresInHours') ? $body->expiresInHours : DEFAULT_HOURS;
     if (!is_int($hours) || $hours < 1 || $hours > MAX_HOURS) {
         $fail('/expiresInHours', 'Must be an integer from 1 to ' . MAX_HOURS);
+    }
+    $language = property_exists($body, 'language') ? $body->language : LANGUAGES[0];
+    if (!in_array($language, LANGUAGES, true)) {
+        $fail('/language', 'Must be one of: ' . implode(', ', LANGUAGES));
     }
     $items = [];
     $rows = $body->items ?? null;
@@ -74,15 +79,15 @@ function validate(mixed $body): array
         }
         $items[] = $item;
     }
-    return [['title' => $title, 'items' => $items, 'hours' => $hours], $errors];
+    return [['title' => $title, 'items' => $items, 'hours' => $hours, 'language' => $language], $errors];
 }
 
 /**
- * Merges items with equal names: equal units are added up, other units go in front of the notes.
+ * Merges items with equal names: equal units are added up, singular and plural count as equal, other units go in front of the notes.
  *
  * @return list<array{name: string, amount: string, note: string}>
  */
-function mergeItems(array $items): array
+function mergeItems(array $items, string $language): array
 {
     $merged = [];
     foreach ($items as $item) {
@@ -90,7 +95,9 @@ function mergeItems(array $items): array
         $merged[$key] ??= ['name' => $item['name'], 'amounts' => [], 'notes' => []];
         if ($item['amount'] !== null) {
             $unit = $item['unit'] ?? '';
-            $merged[$key]['amounts'][$unit] = ($merged[$key]['amounts'][$unit] ?? 0) + $item['amount'];
+            $sameUnit = lower(unitForms($unit, $language)[0] ?? '') ?: $unit;
+            $merged[$key]['amounts'][$sameUnit]['sum'] = ($merged[$key]['amounts'][$sameUnit]['sum'] ?? 0) + $item['amount'];
+            $merged[$key]['amounts'][$sameUnit]['units'][] = $unit;
         }
         if ($item['note'] !== null && !in_array($item['note'], $merged[$key]['notes'], true)) {
             $merged[$key]['notes'][] = $item['note'];
@@ -99,8 +106,9 @@ function mergeItems(array $items): array
     $result = [];
     foreach ($merged as $m) {
         $amounts = [];
-        foreach ($m['amounts'] as $unit => $amount) {
-            $number = rtrim(rtrim(number_format($amount, 3, '.', ''), '0'), '.');
+        foreach ($m['amounts'] as ['sum' => $sum, 'units' => $units]) {
+            $number = rtrim(rtrim(number_format($sum, 3, '.', ''), '0'), '.');
+            $unit = count($units) === 1 ? $units[0] : unitForSum($sum, $units, $language);
             $amounts[] = trim("$number $unit");
         }
         $first = (string) array_shift($amounts);
@@ -116,29 +124,76 @@ function ingredientLine(array $item): string
     return trim("{$item['amount']} {$item['name']}") . ($item['note'] === '' ? '' : " ({$item['note']})");
 }
 
-/** Units that are recognised in typed lines, with or without a dot. Others stay part of the name, which Bring! reads the same way. */
+/**
+ * Units that are known by language: singular, plural if it differs, further spellings. Unknown units are fine too: they
+ * are added up if they are spelled the same, and in typed lines they stay part of the name, which Bring! reads the same way.
+ */
 const UNITS = [
-    // metric, both languages
-    'mg', 'g', 'kg', 'ml', 'cl', 'dl', 'l', 'x',
-    // German
-    'Gramm', 'Kilo', 'Kilogramm', 'Pfund', 'Milliliter', 'Liter', 'EL', 'Esslöffel', 'TL', 'Teelöffel', 'Tasse', 'Tassen',
-    'Prise', 'Prisen', 'Msp', 'Messerspitze', 'Messerspitzen', 'Handvoll', 'Stk', 'Stück', 'Stücke', 'Paar', 'Portion', 'Portionen',
-    'Pck', 'Pkg', 'Packung', 'Packungen', 'Päckchen', 'Paket', 'Pakete', 'Schachtel', 'Schachteln', 'Karton', 'Kartons',
-    'Dose', 'Dosen', 'Glas', 'Gläser', 'Becher', 'Flasche', 'Flaschen', 'Beutel', 'Tüte', 'Tüten', 'Tube', 'Tuben', 'Netz', 'Netze',
-    'Sack', 'Säcke', 'Kiste', 'Kisten', 'Kasten', 'Kästen', 'Rolle', 'Rollen', 'Tafel', 'Tafeln', 'Riegel', 'Würfel',
-    'Bund', 'Kopf', 'Köpfe', 'Knolle', 'Knollen', 'Zehe', 'Zehen', 'Stange', 'Stangen', 'Zweig', 'Zweige', 'Blatt', 'Blätter',
-    'Scheibe', 'Scheiben',
-    // English
-    'gram', 'grams', 'kilos', 'kilogram', 'kilograms', 'milliliters', 'millilitre', 'millilitres', 'liters', 'litre', 'litres',
-    'oz', 'ounce', 'ounces', 'lb', 'lbs', 'pound', 'pounds', 'fl oz', 'fl. oz', 'fluid ounce', 'fluid ounces',
-    'tsp', 'teaspoon', 'teaspoons', 'tbsp', 'tbs', 'tablespoon', 'tablespoons', 'cup', 'cups', 'pt', 'pint', 'pints',
-    'qt', 'quart', 'quarts', 'gal', 'gallon', 'gallons', 'pinch', 'pinches', 'dash', 'dashes', 'handful', 'handfuls',
-    'pc', 'pcs', 'piece', 'pieces', 'pair', 'pairs', 'dozen', 'stick', 'sticks',
-    'pack', 'packs', 'packet', 'packets', 'package', 'packages', 'box', 'boxes', 'carton', 'cartons', 'can', 'cans', 'tin', 'tins',
-    'jar', 'jars', 'bottle', 'bottles', 'bag', 'bags', 'tub', 'tubs', 'tubes', 'sachet', 'sachets', 'case', 'cases', 'crate', 'crates',
-    'roll', 'rolls', 'bar', 'bars', 'loaf', 'loaves', 'bunch', 'bunches', 'head', 'heads', 'clove', 'cloves', 'stalk', 'stalks',
-    'sprig', 'sprigs', 'leaf', 'leaves', 'slice', 'slices', 'ear', 'ears',
+    'metric' => [
+        ['mg'], ['g'], ['kg'], ['ml'], ['cl'], ['dl'], ['l'], ['x'],
+    ],
+    'de' => [
+        ['Gramm'], ['Kilogramm'], ['Milliliter'], ['Liter'], ['EL'], ['TL'], ['Esslöffel'], ['Teelöffel'], ['Msp'], ['Stk'],
+        ['Paar'], ['Pck'], ['Pkg'], ['Päckchen'], ['Becher'], ['Beutel'], ['Riegel'], ['Würfel'], ['Dutzend'],
+        ['Kilo', 'Kilo', 'Kilos'], ['Pfund', 'Pfund', 'Pfunde'], ['Stück', 'Stück', 'Stücke'],
+        ['Bund', 'Bund', 'Bunde', 'Bünde'], ['Handvoll', 'Handvoll', 'Hände voll'], ['Tasse', 'Tassen'], ['Prise', 'Prisen'],
+        ['Messerspitze', 'Messerspitzen'], ['Portion', 'Portionen'], ['Packung', 'Packungen'], ['Paket', 'Pakete'],
+        ['Schachtel', 'Schachteln'], ['Karton', 'Kartons'], ['Dose', 'Dosen'], ['Glas', 'Gläser'], ['Flasche', 'Flaschen'],
+        ['Tüte', 'Tüten'], ['Tube', 'Tuben'], ['Netz', 'Netze'], ['Sack', 'Säcke'], ['Kiste', 'Kisten'], ['Kasten', 'Kästen'],
+        ['Rolle', 'Rollen'], ['Tafel', 'Tafeln'], ['Kopf', 'Köpfe'], ['Knolle', 'Knollen'], ['Zehe', 'Zehen'],
+        ['Stange', 'Stangen'], ['Zweig', 'Zweige'], ['Blatt', 'Blätter'], ['Scheibe', 'Scheiben'],
+    ],
+    'en' => [
+        ['oz', 'oz', 'ozs'], ['tsp', 'tsp', 'tsps'], ['tbsp', 'tbsp', 'tbsps'], ['tbs'], ['pt', 'pt', 'pts'],
+        ['qt', 'qt', 'qts'], ['gal', 'gal', 'gals'], ['fl oz'], ['fl. oz'], ['fluid ounce', 'fluid ounces'],
+        ['dozen', 'dozen', 'dozens'], ['gram', 'grams'], ['kilo', 'kilos'], ['kilogram', 'kilograms'],
+        ['milliliter', 'milliliters'], ['millilitre', 'millilitres'], ['liter', 'liters'], ['litre', 'litres'],
+        ['ounce', 'ounces'], ['lb', 'lbs'], ['pound', 'pounds'], ['teaspoon', 'teaspoons'], ['tablespoon', 'tablespoons'],
+        ['cup', 'cups'], ['pint', 'pints'], ['quart', 'quarts'], ['gallon', 'gallons'], ['pinch', 'pinches'], ['dash', 'dashes'],
+        ['handful', 'handfuls'], ['pc', 'pcs'], ['pkg', 'pkgs'], ['piece', 'pieces'], ['pair', 'pairs'], ['stick', 'sticks'],
+        ['pack', 'packs'], ['packet', 'packets'], ['package', 'packages'], ['box', 'boxes'], ['carton', 'cartons'],
+        ['can', 'cans'], ['tin', 'tins'], ['jar', 'jars'], ['bottle', 'bottles'], ['bag', 'bags'], ['tub', 'tubs'],
+        ['tube', 'tubes'], ['sachet', 'sachets'], ['case', 'cases'], ['crate', 'crates'], ['roll', 'rolls'], ['bar', 'bars'],
+        ['loaf', 'loaves'], ['bunch', 'bunches'], ['head', 'heads'], ['clove', 'cloves'], ['stalk', 'stalks'],
+        ['sprig', 'sprigs'], ['leaf', 'leaves'], ['slice', 'slices'], ['ear', 'ears'],
+    ],
 ];
+
+/** All spellings of a unit, looked up in the given language first: "Tube" is "Tuben" in German and "tubes" in English. */
+function unitForms(string $unit, string $language): ?array
+{
+    foreach ([UNITS[$language], ...array_values(UNITS)] as $units) {
+        foreach ($units as $forms) {
+            if (in_array(lower($unit), array_map(lower(...), $forms), true)) {
+                return $forms;
+            }
+        }
+    }
+    return null;
+}
+
+/** The unit for a sum: 1 can and 1 can are 2 cans. The spelling of the sender is kept if it fits. */
+function unitForSum(float $sum, array $units, string $language): string
+{
+    $forms = null;
+    foreach ($units as $unit) {
+        $found = unitForms($unit, $language);
+        // A plural says more about the language than a singular.
+        if ($found !== null && ($forms === null || lower($unit) !== lower($found[0]))) {
+            $forms = $found;
+        }
+    }
+    if ($forms === null) {
+        return $units[0];
+    }
+    $form = $sum > 1 ? $forms[1] ?? $forms[0] : $forms[0];
+    foreach ($units as $unit) {
+        if (lower($unit) === lower($form)) {
+            return $unit;
+        }
+    }
+    return $form;
+}
 
 /**
  * Splits a typed line into amount, name and note, the opposite of ingredientLine().
@@ -151,7 +206,7 @@ function parseLine(string $line): array
     $fraction = '[½⅓⅔¼¾⅕⅙⅛⅜⅝⅞]';
     $one = "(?:\d+\s+\d+[\/⁄]\d+|\d+(?:[.,\/⁄]\d+)?(?:\s?$fraction)?|$fraction)"; // 2, 1.5, 1/2, 1 1/2, 1½
     $number = "$one(?:\s?[-–]\s?$one|\s(?:to|bis)\s$one)?";
-    $unit = '(?:' . implode('|', array_map(fn ($unit) => preg_quote($unit, '/'), UNITS)) . ')\.?(?=\s)';
+    $unit = '(?:' . implode('|', array_map(fn ($unit) => preg_quote($unit, '/'), array_merge(...array_merge(...array_values(UNITS))))) . ')\.?(?=\s)';
     // A size may follow the unit: 1 can (400 g) tomatoes. "of" is left out: 2 cloves of garlic. The name has to start with a letter, so "3.5 % milk" stays whole.
     $amount = "(?:(?<amount>$number\s?$unit(?:\s\([^()]+\)(?=\s))?)(?:\s+of(?=\s))?|(?<count>$number))\s+(?=\p{L})";
     preg_match("/^(?:$amount)?(?<name>.+?)(?:\s+\((?<note>[^()]+)\))?$/iu", $line, $m);
@@ -213,6 +268,7 @@ function describeList(array $list, string $base): array
     return [
         'id' => $list['id'],
         'title' => $list['title'],
+        'language' => $list['language'],
         'url' => $url,
         'bringUrl' => bringUrl($url),
         'createdAt' => gmdate('Y-m-d\TH:i:s\Z', $list['created']),
@@ -220,12 +276,12 @@ function describeList(array $list, string $base): array
     ];
 }
 
-/** The language the browser prefers: "de" or "en". */
+/** The language the browser prefers, out of those that exist. */
 function preferredLanguage(string $accept): string
 {
-    $best = ['en', 0.0];
+    $best = [LANGUAGES[0], 0.0];
     foreach (explode(',', strtolower($accept)) as $part) {
-        if (preg_match('/^\s*(en|de)(?:-[a-z0-9-]+)?\s*(?:;\s*q=([0-9.]+))?\s*$/', $part, $m)) {
+        if (preg_match('/^\s*(' . implode('|', LANGUAGES) . ')(?:-[a-z0-9-]+)?\s*(?:;\s*q=([0-9.]+))?\s*$/', $part, $m)) {
             $quality = (float) ($m[2] ?? 1);
             if ($quality > $best[1]) {
                 $best = [$m[1], $quality];

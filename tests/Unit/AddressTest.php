@@ -53,11 +53,12 @@ final class AddressTest extends TestCase
         self::assertSame([
             'id' => $id,
             'title' => 'Groceries',
+            'language' => 'de',
             'url' => "https://example.org/lists/?id=$id",
             'bringUrl' => bringUrl("https://example.org/lists/?id=$id"),
             'createdAt' => '1970-01-01T00:00:00Z',
             'expiresAt' => '1970-01-02T00:00:00Z',
-        ], describeList(['id' => $id, 'title' => 'Groceries', 'items' => [], 'created' => 0, 'expires' => 86400], 'https://example.org'));
+        ], describeList(['id' => $id, 'title' => 'Groceries', 'language' => 'de', 'items' => [], 'created' => 0, 'expires' => 86400], 'https://example.org'));
     }
 
     public function testBuildsTheBringLink(): void

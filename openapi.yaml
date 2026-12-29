@@ -55,7 +55,8 @@ paths:
       summary: Create a list
       description: |
         Items with the same name are merged into one entry, ignoring upper and lower case.
-        Equal units are added up, other units are appended as a note. Units are not converted:
+        Equal units are added up, other units are appended as a note. Common English and German units are recognised in
+        singular and plural: 1 can and 1 can become "2 cans". Units are not converted:
         1 kg and 500 g become "1 kg Flour (+ 500 g)".
       requestBody:
         required: true
@@ -70,6 +71,7 @@ paths:
                 value:
                   title: Groceries
                   expiresInHours: 48
+                  language: en
                   items:
                     - { name: Carrots, amount: 500, unit: g }
                     - { name: Eggs, amount: 6 }
@@ -94,6 +96,7 @@ paths:
               example:
                 id: 3f2a9c0e7b1d4856a0c3e5f718293a4b
                 title: Groceries
+                language: en
                 url: https://example.org/bring-import/lists/?id=3f2a9c0e7b1d4856a0c3e5f718293a4b
                 bringUrl: https://api.getbring.com/rest/bringrecipes/deeplink?url=https%3A%2F%2Fexample.org%2Fbring-import%2Flists%2F%3Fid%3D3f2a9c0e7b1d4856a0c3e5f718293a4b&source=web&baseQuantity=1&requestedQuantity=1
                 createdAt: '2027-01-04T18:00:00Z'
@@ -135,7 +138,8 @@ paths:
       summary: Public page of a list
       description: |
         HTML page with a schema.org recipe as JSON-LD. This is the page Bring! reads.
-        The texts around the list are in English or German, depending on `Accept-Language`.
+        The texts around the list are in the language of the list. If there is no list, the page follows
+        `Accept-Language`.
       security: []
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -207,6 +211,13 @@ components:
           maximum: 720
           default: 24
           description: The list is no longer available after this many hours.
+        language:
+          $ref: '#/components/schemas/Language'
+    Language:
+      type: string
+      enum: [en, de]
+      default: en
+      description: Language of the texts around the list on its public page. It is the same for everybody.
     Item:
       type: object
       additionalProperties: false
@@ -240,10 +251,12 @@ components:
           examples: [fresh]
     List:
       type: object
-      required: [id, title, url, bringUrl, createdAt, expiresAt]
+      required: [id, title, language, url, bringUrl, createdAt, expiresAt]
       properties:
         id: { type: string, pattern: '^[a-f0-9]{32}$' }
         title: { type: string }
+        language:
+          $ref: '#/components/schemas/Language'
         url:
           type: string
           format: uri

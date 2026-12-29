@@ -59,6 +59,6 @@ function postList(): array
         problem(422, 'Invalid input', null, $errors);
     }
 
-    return createList($input['title'], mergeItems($input['items']), $input['hours'])
+    return createList($input['title'], mergeItems($input['items'], $input['language']), $input['hours'], $input['language'])
         ?? problem(500, 'List could not be saved', 'PHP needs write access to the data folder.');
 }

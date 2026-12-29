@@ -19,6 +19,7 @@ const showMenu = (open) => {
 menuButton.addEventListener('click', () => showMenu(!menu.classList.contains('open')));
 document.addEventListener('click', (event) => {
   if (!event.target.closest('.nav')) showMenu(false);
+  if (!event.target.closest('.lang')) document.querySelector('.lang').open = false;
 });
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || !menu.classList.contains('open')) return;
@@ -60,5 +61,14 @@ if (editor) {
     if (!button) return;
     button.closest('li').remove();
     field.focus();
+  });
+
+  // Warns before entries get lost.
+  let changed = false;
+  editor.addEventListener('input', () => { changed = true; });
+  new MutationObserver(() => { changed = true; }).observe(rows, { childList: true });
+  editor.addEventListener('submit', () => { changed = false; });
+  addEventListener('beforeunload', (event) => {
+    if (changed) event.preventDefault();
   });
 }

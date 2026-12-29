@@ -30,6 +30,7 @@ final class DocumentationTest extends TestCase
         self::assertSame(1, preg_match('/const TEXTS = (\[.*?\n\]);/s', $page, $match));
         $texts = eval("return $match[1];");
 
+        self::assertSame(LANGUAGES, array_keys($texts));
         self::assertSame(array_keys($texts['en']), array_keys($texts['de']));
         foreach ($texts['en'] as $key => $text) {
             self::assertSame(substr_count($text, '%s'), substr_count($texts['de'][$key], '%s'), $key);
@@ -46,7 +47,7 @@ final class DocumentationTest extends TestCase
 
     public static function sharedFiles(): array
     {
-        return [['ds.css'], ['logo.svg'], ['bag.svg']];
+        return [['ds.css'], ['logo.svg'], ['bag.svg'], ['flag-en.svg'], ['flag-de.svg']];
     }
 
     public static function documents(): array
