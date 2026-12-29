@@ -8,6 +8,7 @@ const PROJECT_URL = 'https://hollesse.github.io/bring-import/';
 const TEXTS = [
     'en' => [
         'ingredient' => 'ingredient', 'ingredients' => 'ingredients', 'available' => 'available for another %s',
+        'left' => '%s left', 'until' => 'Available until %s', 'add' => 'Add to Bring!',
         'open' => 'Open in Bring!', 'hint' => 'In Bring! you can deselect what you already have.',
         'gone' => 'This list is no longer available', 'goneText' => 'Lists are only kept for a short time. Please create it again in the app it came from.',
         'made' => 'Made with Bring Import', 'madeText' => 'Bring Import turns any ingredient list into a page like this one, ready for the Bring! shopping app. It is free, open source and runs on your own web hosting.',
@@ -20,6 +21,7 @@ const TEXTS = [
     ],
     'de' => [
         'ingredient' => 'Zutat', 'ingredients' => 'Zutaten', 'available' => 'noch %s verfügbar',
+        'left' => 'Noch %s', 'until' => 'Verfügbar bis %s', 'add' => 'Zu Bring! hinzufügen',
         'open' => 'In Bring! öffnen', 'hint' => 'In Bring! kannst du abwählen, was du schon hast.',
         'gone' => 'Diese Liste gibt es nicht mehr', 'goneText' => 'Listen werden nur kurz aufbewahrt. Bitte lege sie in der App, aus der sie kam, noch einmal an.',
         'made' => 'Erstellt mit Bring Import', 'madeText' => 'Bring Import macht aus jeder Zutatenliste eine Seite wie diese, bereit für die Einkaufs-App Bring!. Kostenlos, Open Source und auf deinem eigenen Webspace.',
@@ -47,11 +49,17 @@ function h(string $s): string
     return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+/** "3 ingredients" */
+function ingredientCount(array $list): string
+{
+    $count = count($list['items']);
+    return $count . ' ' . text($count === 1 ? 'ingredient' : 'ingredients');
+}
+
 /** "3 ingredients, available for another 23 hours" */
 function summary(array $list): string
 {
-    $count = count($list['items']);
-    return $count . ' ' . text($count === 1 ? 'ingredient' : 'ingredients') . ', '
+    return ingredientCount($list) . ', '
         . sprintf(text('available'), remainingTime($list['expires'] - time(), language()));
 }
 

@@ -12,7 +12,9 @@ if (!$list) {
 }
 
 $title = h($list['title']);
-$summary = h(summary($list));
+$count = h(ingredientCount($list));
+$left = h(sprintf(text('left'), remainingTime($list['expires'] - time(), language())));
+$until = h(sprintf(text('until'), expiryDate($list['expires'], language(), config('timezone'))));
 $bringUrl = h(describeList($list, baseUrl(config('baseUrl'), $_SERVER, 1))['bringUrl']);
 $projectUrl = PROJECT_URL . (language() === 'de' ? 'de/' : '');
 $brand = brand('../');
@@ -28,15 +30,18 @@ sendPage(200, $list['title'], '../', <<<HTML
   <div class="nav">$brand</div>
   <div class="split top">
     <div class="stack">
-      <h1>$title</h1>
-      <p class="lead">$summary</p>
-      <div class="actions"><a class="button primary" href="$bringUrl">{$t['open']}</a></div>
-      <p>{$t['hint']}</p>
-      <img class="art small wide-only" src="../assets/bag.svg" width="540" height="500" alt="">
-    </div>
-    <div class="receipt"><ul>
+      <article class="receipt">
+        <p class="expiry"><b>$left</b> <span>$until</span></p>
+        <h1>$title</h1>
+        <p class="note">$count</p>
+        <ul>
     $rows
-    </ul></div>
+        </ul>
+      </article>
+      <div class="actions"><a class="button primary wide" href="$bringUrl">{$t['add']}</a></div>
+      <p>{$t['hint']}</p>
+    </div>
+    <img class="art wide-only" src="../assets/bag.svg" width="540" height="500" alt="">
   </div>
 </main>
 <footer class="band leaf">

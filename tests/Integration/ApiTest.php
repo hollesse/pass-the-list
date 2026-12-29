@@ -19,7 +19,7 @@ final class ApiTest extends TestCase
     {
         self::$dir = sys_get_temp_dir() . '/bring-import-' . bin2hex(random_bytes(4));
         $app = dirname(__DIR__, 2) . '/app';
-        foreach (['', '/src', '/assets', '/admin', '/lists', '/api', '/api/lists.php', '/data'] as $folder) {
+        foreach (['', '/src', '/assets', '/admin', '/lists', '/api', '/data'] as $folder) {
             mkdir(self::$dir . $folder, 0700);
             foreach ($folder === '/data' ? [] : array_filter(glob("$app$folder/*"), 'is_file') as $file) {
                 copy($file, self::$dir . $folder . '/' . basename($file));
@@ -188,8 +188,8 @@ final class ApiTest extends TestCase
     {
         $path = $this->path($this->call('POST', '/api/lists.php', self::LIST));
 
-        self::assertStringContainsString('In Bring! öffnen', $this->call('GET', $path, null, null, language: 'de')['body']);
-        self::assertStringContainsString('Open in Bring!', $this->call('GET', $path, null, null, language: 'fr')['body']);
+        self::assertStringContainsString('Zu Bring! hinzufügen', $this->call('GET', $path, null, null, language: 'de')['body']);
+        self::assertStringContainsString('Add to Bring!', $this->call('GET', $path, null, null, language: 'fr')['body']);
     }
 
     public function testTheAdminPageNeedsCredentials(): void

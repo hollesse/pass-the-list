@@ -43,6 +43,28 @@ final class PageTest extends TestCase
         ];
     }
 
+    #[DataProvider('dates')]
+    public function testShowsTheExpiryDate(string $language, string $timezone, string $expected): void
+    {
+        self::assertSame($expected, expiryDate(1798668240, $language, $timezone));
+    }
+
+    public static function dates(): array
+    {
+        return [
+            'English' => ['en', 'UTC', '30 Dec 2026, 22:04 (UTC)'],
+            'German, with time zone' => ['de', 'Europe/Berlin', '30.12.2026, 23:04 Uhr (CET)'],
+        ];
+    }
+
+    public function testFallsBackToTheTimeZoneOfTheServer(): void
+    {
+        $expected = expiryDate(1798668240, 'en', date_default_timezone_get());
+
+        self::assertSame($expected, expiryDate(1798668240, 'en', ''));
+        self::assertSame($expected, expiryDate(1798668240, 'en', 'No/Where'));
+    }
+
     public function testTheFormTokenDependsOnUserAndPassword(): void
     {
         $token = formToken('shop', 'a-long-password');
