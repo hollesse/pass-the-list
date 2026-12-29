@@ -22,7 +22,7 @@ switch ($_SERVER['REQUEST_METHOD']) {
         sendJson(200, ['lists' => array_map(fn ($list) => describeList($list, $base), allLists())]);
 
     case 'POST':
-        $list = createList();
+        $list = postList();
         header('Location: ' . describeList($list, $base)['url']);
         sendJson(201, describeList($list, $base));
 
@@ -38,7 +38,8 @@ switch ($_SERVER['REQUEST_METHOD']) {
         problem(405, 'Method not allowed');
 }
 
-function createList(): array
+/** Creates the list that the request describes. */
+function postList(): array
 {
     $type = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
     if ($type !== 'application/json') {
@@ -58,16 +59,6 @@ function createList(): array
         problem(422, 'Invalid input', null, $errors);
     }
 
-    allLists(); // deletes expired lists
-    $list = [
-        'id' => bin2hex(random_bytes(16)),
-        'title' => $input['title'],
-        'items' => mergeItems($input['items']),
-        'created' => time(),
-        'expires' => time() + $input['hours'] * 3600,
-    ];
-    if (!saveList($list)) {
-        problem(500, 'List could not be saved', 'PHP needs write access to the data folder.');
-    }
-    return $list;
+    return createList($input['title'], mergeItems($input['items']), $input['hours'])
+        ?? problem(500, 'List could not be saved', 'PHP needs write access to the data folder.');
 }

@@ -13,7 +13,11 @@ if (!$list) {
 
 $title = h($list['title']);
 $summary = h(summary($list));
-$bringUrl = h(describeList($list, baseUrl(config('baseUrl'), $_SERVER, 1))['bringUrl']);
+$base = baseUrl(config('baseUrl'), $_SERVER, 1);
+$info = array_map(h(...), describeList($list, $base));
+$share = shareButton($list['title'], $info['url']);
+$preview = h(preview($list['items']));
+$image = h("$base/assets/share.png");
 $projectUrl = PROJECT_URL . (language() === 'de' ? 'de/' : '');
 $brand = brand('../');
 $t = texts();
@@ -35,7 +39,7 @@ sendPage(200, $list['title'], '../', <<<HTML
     $rows
         </ul>
       </article>
-      <div class="actions"><a class="button primary wide" href="$bringUrl">{$t['add']}</a></div>
+      <div class="actions"><a class="button primary wide" href="{$info['bringUrl']}">{$t['add']}</a>$share</div>
       <p>{$t['hint']}</p>
     </div>
     <img class="art wide-only" src="../assets/bag.svg" width="540" height="500" alt="">
@@ -47,4 +51,13 @@ sendPage(200, $list['title'], '../', <<<HTML
     <div class="actions"><a class="button" href="$projectUrl">{$t['more']}</a></div>
   </div>
 </footer>
-HTML, "<script type=\"application/ld+json\">$recipe</script>\n");
+HTML, <<<HTML
+<meta property="og:type" content="website">
+<meta property="og:title" content="$title">
+<meta property="og:description" content="$preview">
+<meta property="og:url" content="{$info['url']}">
+<meta property="og:image" content="$image">
+<script type="application/ld+json">$recipe</script>
+<script src="../assets/share.js" defer></script>
+
+HTML);

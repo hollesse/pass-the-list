@@ -1,0 +1,242 @@
+<?php
+declare(strict_types=1);
+
+// Builds the pages of the admin area. Everything they do is in admin/index.php.
+
+const PAGES = ['lists', 'tokens', 'settings'];
+const LIST_DAYS = [1, 3, 7, 14, 30];
+
+/** The page that is asked for: "lists" unless the address names another one. "edit" is not in the menu. */
+function page(): string
+{
+    return in_array($_GET['page'] ?? null, [...PAGES, 'edit'], true) ? $_GET['page'] : PAGES[0];
+}
+
+function pageUrl(string $page, string $message = ''): string
+{
+    $query = http_build_query(array_filter(['page' => $page === PAGES[0] ? '' : $page, 'message' => $message]));
+    return './' . ($query === '' ? '' : "?$query");
+}
+
+/** The page for setup and sign-in: title, error, fields and a button. */
+function sendForm(string $key, ?string $error, string $fields): never
+{
+    $t = texts();
+    $brand = brand('../');
+    $message = $error === null ? '' : "<p class=\"message\" role=\"alert\">{$t[$error]}</p>";
+    if ($error === 'tooMany') {
+        header('Retry-After: ' . ATTEMPTS_WINDOW);
+    }
+    sendPage(match ($error) { null => 200, 'tooMany' => 429, default => 403 }, text($key) . ' · Bring Import', '../', <<<HTML
+    <main class="band sun fill">
+      <div class="nav">$brand</div>
+      <div class="split top">
+        <form class="stack" method="post" action="./">
+          <h1>{$t[$key]}</h1>
+          $message
+          $fields
+          <div class="actions"><button class="button primary wide">{$t["{$key}Button"]}</button></div>
+        </form>
+        <img class="art wide-only" src="../assets/bag.svg" width="540" height="500" alt="">
+      </div>
+    </main>
+    HTML);
+}
+
+/**
+ * @param ?string $newToken shown once on the page "tokens"
+ * @param ?array $draft content of the form on the page "edit"
+ */
+function showPage(string $session, string $page, ?string $newToken = null, ?array $draft = null, ?string $error = null): never
+{
+    $t = texts();
+    $hidden = '<input type="hidden" name="form" value="' . formToken($session) . '">';
+    $content = match ($page) {
+        'lists' => listsPage(),
+        'tokens' => tokensPage($hidden, $newToken),
+        'settings' => settingsPage(),
+        'edit' => editPage($hidden, $draft),
+    };
+    $dialogs = ['lists' => 'delete-list', 'tokens' => 'delete-token', 'settings' => 'switch-off'];
+    $dialog = isset($dialogs[$page]) ? confirmation($dialogs[$page], $hidden, pageUrl($page)) : '';
+
+    $message = $error ?? $_GET['message'] ?? null;
+    $message = $error !== null || in_array($message, ['listSaved', 'listDeleted', 'tokenDeleted', 'failed'], true)
+        ? '<p class="message" role="' . ($error !== null || $message === 'failed' ? 'alert' : 'status') . "\">{$t[$message]}</p>"
+        : '';
+    $links = implode('', array_map(
+        fn ($name) => '<a href="' . pageUrl($name) . '"' . ($name === ($page === 'edit' ? 'lists' : $page) ? ' aria-current="page"' : '') . ">{$t[$name]}</a>",
+        PAGES,
+    ));
+    $brand = brand('../');
+    $icon = MENU_ICON;
+
+    $heading = $t[$page === 'edit' && $draft['id'] === '' ? 'newList' : $page];
+
+    sendPage($error === null ? 200 : 422, text($page) . ' · Bring Import', '../', <<<HTML
+    <header class="band sun slim">
+      <nav class="nav bar" aria-label="{$t['admin']}">$brand
+        <button class="menu-button" type="button" aria-expanded="false" aria-controls="menu" aria-label="{$t['menu']}">$icon</button>
+        <div class="menu" id="menu">$links
+          <form method="post" action="./">$hidden<button class="button" name="action" value="sign-out">{$t['signOut']}</button></form>
+        </div>
+      </nav>
+    </header>
+    <main class="band slim stack">
+      <h1>$heading</h1>
+      $message
+      $content
+    </main>
+    $dialog
+    HTML, "<script src=\"../assets/share.js\" defer></script>\n<script src=\"../assets/admin.js\" defer></script>\n");
+}
+
+function listsPage(): string
+{
+    $t = texts();
+    $base = baseUrl(config('baseUrl'), $_SERVER, 1);
+    $new = pageUrl('edit');
+    $lists = entries(array_map(function (array $list) use ($base, $t): string {
+        $info = array_map(h(...), describeList($list, $base));
+        return entry(
+            "<a href=\"{$info['url']}\">{$info['title']}</a>",
+            h(summary($list)),
+            shareButton($list['title'], $info['url'])
+                . "<a class=\"button\" href=\"./?page=edit&amp;id={$info['id']}\">{$t['change']}</a>"
+                . deleteButton('delete-list', $info['id'], $info['title']),
+        );
+    }, allLists()), $t['noLists']);
+    return "<div class=\"actions\"><a class=\"button primary\" href=\"$new\">{$t['newList']}</a></div>\n$lists";
+}
+
+/** One field per entry. The script adds fields with Enter and turns pasted lines into entries. */
+function editPage(string $hidden, array $draft): string
+{
+    $t = texts();
+    $id = h($draft['id']);
+    $title = h($draft['title']);
+    $action = pageUrl('edit') . ($id === '' ? '' : "&amp;id=$id");
+    $options = $draft['expires'] === null ? '' : '<option value="keep">'
+        . h(sprintf(text('keep'), remainingTime($draft['expires'] - time(), language()))) . '</option>';
+    foreach (LIST_DAYS as $days) {
+        $selected = $draft['days'] === (string) $days ? ' selected' : '';
+        $options .= "<option value=\"$days\"$selected>" . h(dayCount($days, language())) . '</option>';
+    }
+    $rows = implode("\n", array_map(editRow(...), $draft['lines']));
+    $template = editRow('');
+    $max = MAX_ITEMS;
+    return <<<HTML
+    <form class="stack" method="post" action="$action" data-editor data-max="$max">
+      $hidden<input type="hidden" name="id" value="$id">
+      <label class="field">{$t['title']}<input name="title" value="$title" required maxlength="120" autocomplete="off" placeholder="{$t['titleExample']}"></label>
+      <div>
+        <h2 class="label" id="items">{$t['items']}</h2>
+        <ul class="rows" aria-labelledby="items">
+    $rows
+        </ul>
+        <div class="add">
+          <input name="items[]" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="{$t['itemExample']}" aria-label="{$t['newItem']}" aria-describedby="hint" data-new>
+          <button class="button" type="button" data-add>{$t['addItem']}</button>
+        </div>
+        <p class="note" id="hint">{$t['itemsText']}</p>
+      </div>
+      <label class="field">{$t['availableFor']}<select name="days">$options</select></label>
+      <div class="actions"><button class="button primary" name="action" value="save-list">{$t['save']}</button><a class="button" href="./">{$t['cancel']}</a></div>
+      <template>$template</template>
+    </form>
+    HTML;
+}
+
+function editRow(string $line): string
+{
+    $line = h($line);
+    $label = h(text('item'));
+    $remove = h(text('remove'));
+    return "<li><input name=\"items[]\" value=\"$line\" maxlength=\"200\" autocomplete=\"off\" enterkeyhint=\"done\" aria-label=\"$label\">"
+        . "<button class=\"button danger\" type=\"button\" data-remove aria-label=\"$remove\">" . TRASH_ICON . '</button></li>';
+}
+
+function tokensPage(string $hidden, ?string $newToken): string
+{
+    $t = texts();
+    $tokens = entries(array_map(function (array $token): string {
+        $name = h($token['name']);
+        return entry($name, h(tokenSummary($token)), deleteButton('delete-token', $token['id'], $name));
+    }, allTokens()), $t['noTokens']);
+    $new = $newToken === null ? '' : <<<HTML
+    <div class="message stack" role="status">
+      <p>{$t['newToken']}</p>
+      <div class="copy"><code id="token">$newToken</code><button class="button" type="button" data-copy="token" data-done="{$t['copied']}">{$t['copy']}</button></div>
+    </div>
+    HTML;
+    $options = implode('', array_map(
+        fn ($days) => "<option value=\"$days\"" . ($days === 365 ? ' selected' : '') . '>' . $t["days$days"] . '</option>',
+        TOKEN_DAYS,
+    ));
+    $action = pageUrl('tokens');
+    return <<<HTML
+    <p>{$t['tokensText']}</p>
+    $new
+    <form class="row" method="post" action="$action">
+      $hidden
+      <label class="field">{$t['name']}<input name="name" required maxlength="60" autocomplete="off" placeholder="{$t['nameExample']}"></label>
+      <label class="field">{$t['valid']}<select name="days">$options</select></label>
+      <button class="button primary" name="action" value="create-token">{$t['create']}</button>
+    </form>
+    $tokens
+    HTML;
+}
+
+function settingsPage(): string
+{
+    $t = texts();
+    $version = sprintf($t['version'], VERSION);
+    return <<<HTML
+    <h2>{$t['switchOff']}</h2>
+    <p>{$t['switchOffText']}</p>
+    <div class="actions"><button class="button danger" type="button" data-dialog="switch-off">{$t['switchOffButton']}</button></div>
+    <p class="note">$version</p>
+    HTML;
+}
+
+function entries(array $entries, string $empty): string
+{
+    return $entries ? "<ul class=\"entries\">\n" . implode("\n", $entries) . "\n</ul>" : "<p class=\"note\">$empty</p>";
+}
+
+/** All parameters are HTML. */
+function entry(string $title, string $note, string $actions): string
+{
+    return "<li><div><h3>$title</h3><p class=\"note\">$note</p></div><div class=\"actions\">$actions</div></li>";
+}
+
+function deleteButton(string $dialog, string $id, string $title): string
+{
+    $label = TRASH_ICON . h(text('delete'));
+    return "<button class=\"button danger\" type=\"button\" data-dialog=\"$dialog\" data-id=\"$id\" data-title=\"$title\">$label</button>";
+}
+
+/** Asks before something is deleted or switched off. */
+function confirmation(string $action, string $hidden, string $url): string
+{
+    $t = texts();
+    [$key, $label] = [
+        'delete-list' => ['askList', TRASH_ICON . $t['delete']],
+        'delete-token' => ['askToken', TRASH_ICON . $t['delete']],
+        'switch-off' => ['askOff', $t['switchOffButton']],
+    ][$action];
+    return <<<HTML
+    <dialog id="$action" aria-labelledby="$action-title">
+      <form class="stack" method="post" action="$url">
+        <h2 id="$action-title">{$t[$key]}</h2>
+        <p><b data-name></b></p>
+        <p>{$t["{$key}Text"]}</p>
+        $hidden<input type="hidden" name="id">
+        <div class="actions">
+          <button class="button" type="button" data-close autofocus>{$t['cancel']}</button>
+          <button class="button danger solid" name="action" value="$action">$label</button>
+        </div>
+      </form>
+    </dialog>
+    HTML;
+}

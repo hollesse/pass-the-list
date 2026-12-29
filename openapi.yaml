@@ -2,9 +2,9 @@ openapi: 3.1.0
 info:
   title: Bring Import
   version: 1.0.0
-  summary: Turn ingredient lists into links for the Bring! shopping app
+  summary: Turn shopping lists into links for the Bring! shopping app
   description: |
-    Send ingredients with amounts and get back a link that opens the list in Bring!.
+    Send items with amounts and get back two links: the public page of the list and one that opens it in Bring!.
 
     The page of a list is public, because the Bring! server has to read it.
     It expires after the chosen time. The API requires a token,
@@ -204,7 +204,7 @@ components:
         expiresInHours:
           type: integer
           minimum: 1
-          maximum: 168
+          maximum: 720
           default: 24
           description: The list is no longer available after this many hours.
     Item:
@@ -247,11 +247,11 @@ components:
         url:
           type: string
           format: uri
-          description: Public page of the list
+          description: Public page of the list. Share this link, for example with friends.
         bringUrl:
           type: string
           format: uri
-          description: Open this link on your phone
+          description: Opens the list in Bring!. Open this link on your phone.
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
     Problem:

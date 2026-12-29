@@ -1,6 +1,6 @@
 <p align="center"><img src="website/logo.svg" width="112" alt="Bring Import logo"></p>
 <h1 align="center">Bring Import</h1>
-<p align="center">Turn any ingredient list into a link for the <a href="https://www.getbring.com">Bring!</a> shopping app.</p>
+<p align="center">Share shopping lists that others can add to <a href="https://www.getbring.com">Bring!</a> with one tap.</p>
 <p align="center">
   <a href="https://github.com/hollesse/bring-import/actions/workflows/ci.yml"><img src="https://github.com/hollesse/bring-import/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-175c3c" alt="MIT license"></a>
@@ -8,17 +8,17 @@
 </p>
 <p align="center"><a href="https://hollesse.github.io/bring-import/">Website</a> · <a href="openapi.yaml">API description</a> · <a href="README.de.md">Deutsch</a></p>
 
-Bring! can import ingredients from public recipe pages. Bring Import creates such a page for lists that
-do not have one: from apps, scripts or several recipes at once. You send a list to a small API and get
-back a link that opens it in Bring!.
+In Bring! you share a whole list with fixed people. Bring Import is for everything else: put a list together, send
+the link to anybody, and they add it to their own Bring! list. People without Bring! can simply read the page.
 
-You need an app or a script that sends the lists. There is no form for typing them in.
+Apps and scripts can create lists too, through a small API.
 
+- Type or paste a list, edit it later and share the link
 - Runs on simple web hosting with PHP, with Apache or Nginx and without a database server
 - No Bring! account or password required
 - Every app gets its own API token, with or without an expiry date
-- Lists expire on their own, after 24 hours by default
-- Duplicate ingredients are merged
+- Lists expire on their own, at the latest after 30 days
+- Duplicate items sent to the API are merged
 - Every list has a readable page, and an admin page shows them all. You can switch it off
 
 ## Installation
@@ -31,7 +31,7 @@ You need public web hosting with HTTPS and PHP 8.1 or newer.
 3. Make sure PHP can write to the `data` folder.
 4. Open `https://example.org/bring-import/admin/` and create your admin account. The setup code it asks for is in
    the file `data/setup-code.php` on your web hosting. It proves that the installation is yours.
-5. Create an API token for your app and copy it. It is shown only once.
+5. Choose “New list”, or create an API token for your app. The token is shown only once.
 
 ### Apache
 
@@ -82,7 +82,15 @@ The settings page shows which version is running. The [changelog](CHANGELOG.md) 
 | Status 401 although the token is correct | Check that the hidden file `.htaccess` has been uploaded (Apache). |
 | Bring! shows no ingredients | The Bring! server must be able to open the page. It cannot reach localhost, home networks or folders with password protection. |
 
-## Usage
+## Sharing a list
+
+1. Choose “New list” on the admin page and enter the items, for example `500 g carrots (fresh)`. If you paste several
+   lines, each one becomes an item.
+2. Save the list and choose “Share”.
+
+When you edit a list, its link stays the same. Changes do not reach people who have already added the list to Bring!.
+
+## API
 
 Replace the address and `TOKEN` with your own. The example is for the command line of macOS and Linux.
 
@@ -100,7 +108,10 @@ curl https://example.org/bring-import/api/lists.php \
   }'
 ```
 
-The response contains `bringUrl`. Open that link on your phone.
+The response contains two links:
+
+- `url` is the public page of the list, for sharing.
+- `bringUrl` opens the list in Bring!. Use it on a phone.
 
 | Field | Required | Meaning |
 | --- | --- | --- |
@@ -109,7 +120,7 @@ The response contains `bringUrl`. Open that link on your phone.
 | `items[].amount` | no | Number |
 | `items[].unit` | no | Free text such as `g` or `ml`, only together with `amount` |
 | `items[].note` | no | Extra information |
-| `expiresInHours` | no | 1 to 168, default 24 |
+| `expiresInHours` | no | 1 to 720 (30 days), default 24 |
 
 Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yaml).
 

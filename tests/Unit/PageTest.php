@@ -36,7 +36,9 @@ final class PageTest extends TestCase
     {
         return [
             'days' => [3 * 86400, 'en', '3 days'],
-            'below two days' => [172799, 'de', '47 Stunden'],
+            'rounded days' => [7 * 86400 - 60, 'de', '7 Tage'],
+            'below two days' => [172799, 'de', '48 Stunden'],
+            'rounded hours' => [86400 - 60, 'en', '24 hours'],
             'one hour' => [3600, 'en', '1 hour'],
             'minutes' => [3599, 'de', '59 Minuten'],
             'last seconds' => [5, 'en', '1 minute'],

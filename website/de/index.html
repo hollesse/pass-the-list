@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bring Import</title>
-<meta name="description" content="Kleiner Open-Source-Dienst in PHP, der Zutatenlisten in Links für die Einkaufs-App Bring! verwandelt.">
+<meta name="description" content="Teile Einkaufslisten, die andere mit einem Tipp in die Einkaufs-App Bring! übernehmen. Open Source, auf deinem eigenen Webspace.">
 <link rel="canonical" href="https://hollesse.github.io/bring-import/de/">
 <link rel="alternate" hreflang="en" href="https://hollesse.github.io/bring-import/">
 <link rel="alternate" hreflang="de" href="https://hollesse.github.io/bring-import/de/">
 <link rel="alternate" hreflang="x-default" href="https://hollesse.github.io/bring-import/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Bring Import">
-<meta property="og:description" content="Kleiner Open-Source-Dienst in PHP, der Zutatenlisten in Links für die Einkaufs-App Bring! verwandelt.">
+<meta property="og:description" content="Teile Einkaufslisten, die andere mit einem Tipp in die Einkaufs-App Bring! übernehmen. Open Source, auf deinem eigenen Webspace.">
 <meta property="og:url" content="https://hollesse.github.io/bring-import/de/">
 <meta property="og:image" content="https://hollesse.github.io/bring-import/social.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -27,10 +27,10 @@
   </nav>
   <div class="split">
     <div class="stack">
-      <h1>Schicke jede Zutatenliste an Bring!</h1>
-      <p class="lead">Sende Zutaten und Mengen an eine kleine API. Zurück kommt ein Link, der die ganze Liste in der Einkaufs-App Bring! öffnet.</p>
+      <h1>Teile Einkaufslisten für Bring!</h1>
+      <p class="lead">Stelle eine Liste zusammen und schicke den Link. Andere übernehmen sie mit einem Tipp in ihr eigenes Bring!, auch wenn ihr keine gemeinsame Liste habt.</p>
       <div class="actions"><a class="button primary" href="#installation">Installieren</a><a class="button" href="https://github.com/hollesse/bring-import">Code auf GitHub</a></div>
-      <p>Open Source unter MIT-Lizenz. Reines PHP, keine Datenbank. Du brauchst eine App oder ein Skript, das die Listen sendet.</p>
+      <p>Open Source unter MIT-Lizenz. Reines PHP, keine Datenbank.</p>
     </div>
     <img class="art" src="../groceries.de.svg" width="540" height="500" alt="Einkaufstüte mit Gemüse und Brot, davor ein Einkaufszettel mit Mengen">
   </div>
@@ -39,22 +39,22 @@
 <main>
 <section class="band">
   <div class="split top">
-    <div class="stack"><h2>Bring! importiert Rezepte von Webseiten. Nicht jede Liste hat eine.</h2></div>
+    <div class="stack"><h2>Ein Link statt einer gemeinsamen Liste</h2></div>
     <div class="stack">
-      <p>Bring! liest Zutaten von öffentlichen Rezeptseiten. Eine Liste aus einer App, einem Skript oder mehreren Rezepten zugleich hat keine solche Seite.</p>
-      <p>Bring Import legt sie für dich an. Jede Liste bekommt eine eigene Seite auf Zeit, in dem Format, das Bring! versteht. Dazu erhältst du den passenden Import-Link.</p>
-      <h3>Geeignet für</h3>
+      <p>In Bring! teilst du eine ganze Liste mit festen Leuten. Für einen Grillabend oder ein Wochenende im Ferienhaus ist das zu viel.</p>
+      <p>Bring Import gibt jeder Liste eine eigene Seite auf Zeit. Wer den Link bekommt, liest sie dort und übernimmt sie in Bring!. Auch Apps können Listen anlegen, über eine kleine API.</p>
+      <h3>Gut für</h3>
       <ul class="list">
-        <li>Rezeptseiten und Koch-Apps, die einen Knopf „Zu Bring!“ anbieten wollen</li>
-        <li>Essenspläne, die mehrere Rezepte zu einer Liste zusammenfassen</li>
-        <li>Skripte, Bots und Automationen, die eine Einkaufsliste erstellen</li>
+        <li>Grillabende, Urlaube und „bring das bitte mit“</li>
+        <li>Zutaten, die du aus einer Mail, einem Chat oder einem PDF kopierst</li>
+        <li>Essensplaner, Rezeptseiten und Skripte, die einen Knopf „An Bring! senden“ wollen</li>
       </ul>
     </div>
   </div>
 </section>
 
 <section class="band leaf" id="how">
-  <h2>Eine Anfrage, ein Link</h2>
+  <h2>Für Apps: eine Anfrage, zwei Links</h2>
   <div class="split top">
     <div><p class="label">Liste senden</p>
 <pre tabindex="0"><code>POST /api/lists.php
@@ -70,14 +70,14 @@ Content-Type: application/json
   ]
 }</code></pre></div>
     <div class="stack">
-      <div><p class="label">Link für Bring! erhalten</p>
+      <div><p class="label">Links erhalten</p>
 <pre tabindex="0"><code>{
   "id": "…",
   "url": "https://…",
   "bringUrl": "https://api.getbring.com/…",
   "expiresAt": "2027-01-05T18:00:00Z"
 }</code></pre></div>
-      <p>Öffne <code>bringUrl</code> auf dem Handy. In Bring! wählst du ab, was du schon hast, und übernimmst den Rest.</p>
+      <p><code>url</code> ist die Seite zum Teilen. <code>bringUrl</code> öffnet die Liste in Bring!, dort wählst du ab, was du schon hast.</p>
     </div>
   </div>
 </section>
@@ -88,10 +88,10 @@ Content-Type: application/json
     <div><h3>Läuft auf einfachem Webspace</h3><p>PHP mit Apache oder Nginx genügt. Du brauchst weder Docker noch einen Datenbankserver oder einen Build-Schritt.</p></div>
     <div><h3>Kein Bring!-Passwort nötig</h3><p>Der Link nutzt den Rezept-Import, den Bring! für Webseiten anbietet. Dein Konto gibst du nirgends ein.</p></div>
     <div><h3>Ein Token pro App</h3><p>Lege API-Tokens mit oder ohne Ablaufdatum an und sperre sie einzeln. Öffentlich sind nur die Seiten der Listen.</p></div>
-    <div><h3>Lesbare Seiten</h3><p>Jede Liste hat eine übersichtliche Seite auch für Menschen, mit einem Knopf für Bring!.</p></div>
+    <div><h3>Tippen oder einfügen</h3><p>Gib Artikel einzeln ein oder füge eine ganze Liste ein. Du kannst sie später bearbeiten, der Link bleibt gleich.</p></div>
     <div><h3>Verwaltung</h3><p>Alle Listen und Tokens auf einen Blick. Brauchst du die Seite nicht, schaltest du sie ab.</p></div>
-    <div><h3>Listen laufen ab</h3><p>Nach 24 Stunden läuft eine Liste ab. Pro Liste sind bis zu 7 Tage möglich.</p></div>
-    <div><h3>Doppeltes wird zusammengefasst</h3><p>Kommt eine Zutat mehrfach vor, werden gleiche Einheiten addiert.</p></div>
+    <div><h3>Listen laufen ab</h3><p>Du bestimmst, wie lange eine Liste verfügbar ist, höchstens 30 Tage.</p></div>
+    <div><h3>Doppeltes wird zusammengefasst</h3><p>Bekommt die API einen Artikel mehrfach, werden gleiche Einheiten addiert.</p></div>
     <div><h3>Dokumentierte API</h3><p>Eine <a href="https://github.com/hollesse/bring-import/blob/main/openapi.yaml">OpenAPI-Datei</a> liegt bei. Damit bindest du Bring Import in jeder Programmiersprache an.</p></div>
     <div><h3>Deutsch und Englisch</h3><p>Die Seiten richten sich nach der Sprache des Browsers.</p></div>
   </div>
@@ -106,7 +106,7 @@ Content-Type: application/json
         <li>Lade den Ordner auf deinen Webspace, auch die versteckten Dateien <code>.htaccess</code>.</li>
         <li>Prüfe, ob PHP in den Ordner <code>data</code> schreiben darf.</li>
         <li>Öffne den Ordner im Browser und lege dein Admin-Konto an. Der Einrichtungscode steht in der Datei <code>data/setup-code.php</code>.</li>
-        <li>Lege einen API-Token für deine App an. Jetzt kannst du deine erste Liste senden.</li>
+        <li>Wähle „Neue Liste“ oder lege einen API-Token für deine App an.</li>
       </ol>
       <p>Wie du aktualisierst und was bei Problemen hilft, steht in der <a href="https://github.com/hollesse/bring-import/blob/main/README.de.md#aktualisieren">Anleitung</a>.</p>
     </div>

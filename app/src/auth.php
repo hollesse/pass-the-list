@@ -24,7 +24,7 @@ function account(): ?array
 function createAccount(string $user, string $password): ?array
 {
     $account = ['user' => $user, 'password' => password_hash($password, PASSWORD_BCRYPT, ['cost' => 12])];
-    if (!writeEntry(dataFile('account'), $account, 'x')) {
+    if (!createEntry(dataFile('account'), $account)) {
         return null;
     }
     @unlink(dataFile('setup-code'));
@@ -153,10 +153,10 @@ function attemptsFile(): string
     return dataFile('attempts-' . hash('sha256', network(clientAddress($_SERVER, config('ipHeader')))));
 }
 
-/** Deletes sessions and counters that are no longer needed. */
+/** Deletes sessions, counters and remains of interrupted requests. */
 function cleanUp(): void
 {
-    foreach (['session-*' => SESSION_IDLE, 'attempts-*' => ATTEMPTS_WINDOW] as $files => $seconds) {
+    foreach (['session-*' => SESSION_IDLE, 'attempts-*' => ATTEMPTS_WINDOW, 'tmp-*' => 60] as $files => $seconds) {
         foreach (glob(dataFile($files)) ?: [] as $file) {
             if (@filemtime($file) + $seconds <= time()) {
                 @unlink($file);

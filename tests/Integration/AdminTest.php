@@ -353,15 +353,82 @@ final class AdminTest extends ServerTestCase
         self::assertSame([], glob($this->data('list-*')));
     }
 
+    public function testCreatesAListFromTypedLines(): void
+    {
+        $this->signUp();
+        $answer = $this->saveList(['title' => ' Barbecue ', 'items' => ['500 g carrots (fresh)', ' ', 'Charcoal', ['x']], 'days' => '14']);
+        self::assertContains('Location: ./?message=listSaved', $answer['headers']);
+
+        $list = $this->stored(glob($this->data('list-*'))[0]);
+        self::assertSame('Barbecue', $list['title']);
+        self::assertSame([['name' => 'carrots', 'amount' => '500 g', 'note' => 'fresh'], ['name' => 'Charcoal', 'amount' => '', 'note' => '']], $list['items']);
+        self::assertSame(14 * 86400, $list['expires'] - $list['created']);
+        self::assertStringContainsString("lists/?id={$list['id']}", $this->open()['body']);
+    }
+
+    public function testEditingKeepsTheLinkAndWhatWasNotChanged(): void
+    {
+        $this->signUp();
+        $items = [['name' => 'Rocket', 'amount' => 2, 'unit' => 'handfuls'], ['name' => 'Milk']];
+        $id = $this->call('POST', '/api/lists.php', ['title' => 'Dinner', 'items' => $items], 'Bearer ' . $this->storeToken(null))['json']['id'];
+        $before = $this->stored(glob($this->data('list-*'))[0]);
+        self::assertStringContainsString('value="2 handfuls Rocket"', $this->open("edit&id=$id")['body']);
+
+        $this->saveList(['id' => $id, 'title' => 'Supper', 'items' => ['2 handfuls Rocket', '3 eggs'], 'days' => 'keep']);
+        $after = $this->stored(glob($this->data('list-*'))[0]);
+        self::assertSame(['id' => $id, 'title' => 'Supper', 'expires' => $before['expires'], 'created' => $before['created']], ['id' => $after['id'], 'title' => $after['title'], 'expires' => $after['expires'], 'created' => $after['created']]);
+        self::assertSame([$before['items'][0], ['name' => 'eggs', 'amount' => '3', 'note' => '']], $after['items']);
+
+        $this->saveList(['id' => $id, 'title' => 'Supper', 'items' => ['Milk'], 'days' => '30']);
+        self::assertEqualsWithDelta(time() + 30 * 86400, $this->stored(glob($this->data('list-*'))[0])['expires'], 5);
+        self::assertCount(1, glob($this->data('list-*')));
+        self::assertSame([], glob($this->data('tmp-*')));
+    }
+
+    #[DataProvider('badLists')]
+    public function testShowsABadListAgainWithEverythingEntered(array $fields, string $message): void
+    {
+        $this->signUp();
+        $answer = $this->saveList($fields + ['title' => 'Party "1"', 'items' => ['Crisps <b>'], 'days' => '3']);
+
+        self::assertSame(422, $answer['status']);
+        self::assertStringContainsString($message, $answer['body']);
+        self::assertStringContainsString($fields['title'] ?? 'value="Party &quot;1&quot;"', $answer['body']);
+        self::assertSame([], glob($this->data('list-*')));
+    }
+
+    public static function badLists(): array
+    {
+        return [
+            'no title' => [['title' => ''], 'value="Crisps &lt;b&gt;"'],
+            'no items' => [['items' => [' ']], 'Please enter a name and at least one item.'],
+            'items are not a list' => [['items' => 'x', 'title' => ''], 'Please enter a name and at least one item.'],
+            'long item' => [['items' => [str_repeat('a', 201)]], 'At most 200 items'],
+            'too many items' => [['items' => array_fill(0, 201, 'a')], 'At most 200 items'],
+            'other duration' => [['days' => '31'], 'That did not work'],
+            'keep without a list' => [['days' => 'keep'], 'That did not work'],
+            'expired list' => [['id' => str_repeat('a', 32)], 'This list has expired in the meantime.'],
+        ];
+    }
+
+    public function testUnknownListsCannotBeEdited(): void
+    {
+        $this->signUp();
+
+        self::assertSame(303, $this->open('edit&id=' . str_repeat('a', 32))['status']);
+        self::assertSame(303, $this->open('edit&id[]=x')['status']);
+    }
+
     #[DataProvider('forgedForms')]
     public function testRejectsForgedForms(array $form, array $headers = []): void
     {
         $this->signUp();
         $this->submit($form + ['action' => 'switch-off'], $headers);
         $this->submit($form + ['action' => 'create-token', 'name' => 'x', 'days' => '0'], $headers);
+        $this->submit($form + ['action' => 'save-list', 'title' => 'x', 'items' => ['x'], 'days' => '1'], $headers);
 
         self::assertFileDoesNotExist($this->data('admin-off'));
-        self::assertSame([], glob($this->data('token-*')));
+        self::assertSame([], [...glob($this->data('token-*')), ...glob($this->data('list-*'))]);
     }
 
     public static function forgedForms(): array
@@ -426,6 +493,11 @@ final class AdminTest extends ServerTestCase
     {
         self::assertSame(1, preg_match('/name="form" value="([^"]+)"/', $this->open()['body'], $match));
         return ['form' => $match[1]];
+    }
+
+    private function saveList(array $fields): array
+    {
+        return $this->submit($fields + ['action' => 'save-list'] + $this->form(), page: '?page=edit');
     }
 
     private function stored(string $file): array

@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 const MAX_ITEMS = 200;
 const DEFAULT_HOURS = 24;
-const MAX_HOURS = 168;
+const MAX_HOURS = 720;
 const MIN_PASSWORD = 12;
 const MAX_PASSWORD = 72; // bytes
 
@@ -116,6 +116,23 @@ function ingredientLine(array $item): string
     return trim("{$item['amount']} {$item['name']}") . ($item['note'] === '' ? '' : " ({$item['note']})");
 }
 
+/** Units that are recognised in typed lines. Others stay part of the name, which makes no difference for Bring!. */
+const UNITS = 'mg|kg|g|ml|cl|dl|l|x|EL|TL|Stück|Stk\\.?|Pck\\.?|Packung(?:en)?|Päckchen|Dosen?|Gläser|Glas|Becher|Flaschen?|Beutel|Tüten?|Tuben?|Netze?|Kisten?|Kasten|Kästen|Bund|Zehen?|'
+    . 'Scheiben?|Prisen?|tbsp\\.?|tsp\\.?|cups?|oz|lbs?|pieces?|packs?|cans?|jars?|bottles?|bags?|bunch(?:es)?|cloves?|slices?|pinch(?:es)?';
+
+/**
+ * Splits a typed line into amount, name and note, the opposite of ingredientLine().
+ *
+ * @return array{name: string, amount: string, note: string}
+ */
+function parseLine(string $line): array
+{
+    $line = preg_replace('/^[-–•*·]\s+/u', '', $line);
+    $number = '(?:\d+(?:[.,\/]\d+)?(?:\s?[-–]\s?\d+(?:[.,]\d+)?)?\s?[½¼¾⅓⅔]?|[½¼¾⅓⅔])';
+    preg_match('/^(?:(?<amount>' . $number . '(?:\s?(?:' . UNITS . ')(?=\s))?)\s+(?=\p{L}))?(?<name>.+?)(?:\s+\((?<note>[^()]+)\))?$/iu', $line, $m);
+    return ['name' => $m['name'] ?? $line, 'amount' => trim($m['amount'] ?? ''), 'note' => trim($m['note'] ?? '')];
+}
+
 /** Lower case, even without the mbstring extension. */
 function lower(string $s): string
 {
@@ -193,12 +210,12 @@ function preferredLanguage(string $accept): string
     return $best[0];
 }
 
-/** Remaining time in words, for example "23 hours". Relative times need no time zone. */
+/** Remaining time in words, rounded, for example "23 hours". Relative times need no time zone. */
 function remainingTime(int $seconds, string $language): string
 {
     [$count, $unit] = match (true) {
-        $seconds >= 172800 => [intdiv($seconds, 86400), 0],
-        $seconds >= 3600 => [intdiv($seconds, 3600), 1],
+        $seconds >= 172800 => [intdiv($seconds + 43200, 86400), 0],
+        $seconds >= 3600 => [intdiv($seconds + 1800, 3600), 1],
         default => [max(1, intdiv($seconds, 60)), 2],
     };
     $words = [
@@ -206,6 +223,19 @@ function remainingTime(int $seconds, string $language): string
         'de' => [['Tag', 'Tage'], ['Stunde', 'Stunden'], ['Minute', 'Minuten']],
     ];
     return $count . ' ' . $words[$language][$unit][$count === 1 ? 0 : 1];
+}
+
+/** "1 day", "30 days" */
+function dayCount(int $days, string $language): string
+{
+    return $days . ' ' . ($language === 'de' ? ($days === 1 ? 'Tag' : 'Tage') : ($days === 1 ? 'day' : 'days'));
+}
+
+/** What a messenger shows about a link: the first entries, which need no translation. */
+function preview(array $items): string
+{
+    $names = array_column($items, 'name');
+    return implode(', ', array_slice($names, 0, 6)) . (count($names) > 6 ? ' …' : '');
 }
 
 /** The token of an API request. Some servers only pass the header on under another name. */

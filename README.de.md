@@ -1,19 +1,20 @@
 <p align="center"><img src="website/logo.svg" width="112" alt="Logo von Bring Import"></p>
 <h1 align="center">Bring Import</h1>
-<p align="center">Verwandelt jede Zutatenliste in einen Link für die Einkaufs-App <a href="https://www.getbring.com">Bring!</a>.</p>
+<p align="center">Teile Einkaufslisten, die andere mit einem Tipp in <a href="https://www.getbring.com">Bring!</a> übernehmen.</p>
 <p align="center"><a href="https://hollesse.github.io/bring-import/de/">Webseite</a> · <a href="openapi.yaml">API-Beschreibung</a> · <a href="README.md">English</a></p>
 
-Bring! kann Zutaten von öffentlichen Rezeptseiten importieren. Bring Import legt so eine Seite für Listen
-an, die keine haben: aus Apps, Skripten oder mehreren Rezepten zugleich. Du sendest eine Liste an eine
-kleine API und bekommst einen Link, der sie in Bring! öffnet.
+In Bring! teilst du eine ganze Liste mit festen Leuten. Bring Import ist für alles andere: Stelle eine Liste
+zusammen, schicke den Link an wen du willst, und die anderen übernehmen sie in ihre eigene Bring!-Liste. Wer kein
+Bring! hat, liest sie einfach auf der Seite.
 
-Du brauchst eine App oder ein Skript, das die Listen sendet. Ein Eingabeformular gibt es nicht.
+Auch Apps und Skripte können Listen anlegen, über eine kleine API.
 
+- Liste tippen oder einfügen, später bearbeiten und den Link teilen
 - Läuft auf einfachem Webspace mit PHP, mit Apache oder Nginx und ohne Datenbankserver
 - Kein Konto und kein Passwort von Bring! nötig
 - Jede App bekommt einen eigenen API-Token, mit oder ohne Ablaufdatum
-- Listen laufen von selbst ab, normalerweise nach 24 Stunden
-- Doppelte Zutaten werden zusammengefasst
+- Listen laufen von selbst ab, spätestens nach 30 Tagen
+- Doppelte Artikel aus der API werden zusammengefasst
 - Jede Liste hat eine lesbare Seite, eine Verwaltung zeigt alle auf einen Blick und lässt sich abschalten
 
 ## Installation
@@ -26,7 +27,7 @@ Du brauchst einen öffentlichen Webspace mit HTTPS und PHP ab 8.1.
 3. Prüfe, ob PHP in den Ordner `data` schreiben darf.
 4. Öffne `https://example.org/bring-import/admin/` und lege dein Admin-Konto an. Der Einrichtungscode steht auf dem
    Webspace in der Datei `data/setup-code.php`. So ist sicher, dass die Installation dir gehört.
-5. Lege einen API-Token für deine App an und kopiere ihn. Er wird nur einmal angezeigt.
+5. Wähle „Neue Liste“ oder lege einen API-Token für deine App an. Der Token wird nur einmal angezeigt.
 
 ### Apache
 
@@ -78,7 +79,15 @@ Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Change
 | Status 401 trotz richtigem Token | Prüfe, ob die versteckte Datei `.htaccess` hochgeladen ist (Apache). |
 | Bring! zeigt keine Zutaten | Der Server von Bring! muss die Seite öffnen können. Localhost, Heimnetze und Ordner mit Passwortschutz erreicht er nicht. |
 
-## Benutzen
+## Eine Liste teilen
+
+1. Wähle in der Verwaltung „Neue Liste“ und gib die Artikel ein, zum Beispiel `500 g Karotten (frisch)`. Fügst du
+   mehrere Zeilen ein, wird jede ein eigener Artikel.
+2. Speichere die Liste und wähle „Teilen“.
+
+Beim Bearbeiten bleibt der Link gleich. Wer die Liste schon in Bring! übernommen hat, bekommt Änderungen nicht mit.
+
+## API
 
 Setze deine Adresse und deinen Token ein. Das Beispiel ist für die Kommandozeile von macOS und Linux.
 
@@ -96,7 +105,10 @@ curl https://example.org/bring-import/api/lists.php \
   }'
 ```
 
-Die Antwort enthält `bringUrl`. Diesen Link auf dem Handy öffnen.
+Die Antwort enthält zwei Links:
+
+- `url` ist die öffentliche Seite der Liste, zum Teilen.
+- `bringUrl` öffnet die Liste in Bring!. Benutze ihn auf dem Handy.
 
 | Feld | Pflicht | Bedeutung |
 | --- | --- | --- |
@@ -105,7 +117,7 @@ Die Antwort enthält `bringUrl`. Diesen Link auf dem Handy öffnen.
 | `items[].amount` | nein | Zahl |
 | `items[].unit` | nein | Freier Text wie `g` oder `ml`, nur zusammen mit `amount` |
 | `items[].note` | nein | Zusätzliche Angabe, zum Beispiel `frisch` |
-| `expiresInHours` | nein | 1 bis 168, Standard 24 |
+| `expiresInHours` | nein | 1 bis 720 (30 Tage), Standard 24 |
 
 Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) (auf Englisch).
 

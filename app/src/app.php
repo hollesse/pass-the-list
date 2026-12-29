@@ -53,11 +53,18 @@ function dataFile(string $name): string
     return DATA_DIR . "/$name.php";
 }
 
-/** Mode "x" only succeeds if the file does not exist yet. */
-function writeEntry(string $file, array $entry, string $mode = 'w'): bool
+/** Replaces a file in one step, so that nobody reads half of it. */
+function writeEntry(string $file, array $entry): bool
+{
+    $new = dataFile('tmp-' . bin2hex(random_bytes(8)));
+    return createEntry($new, $entry) && rename($new, $file);
+}
+
+/** Only succeeds if the file does not exist yet. */
+function createEntry(string $file, array $entry): bool
 {
     $content = GUARD . json_encode($entry, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-    $handle = @fopen($file, $mode);
+    $handle = @fopen($file, 'x');
     if (!$handle) {
         return false;
     }
@@ -74,6 +81,20 @@ function readEntry(string $file): ?array
     $content = (string) @file_get_contents($file);
     $entry = str_starts_with($content, GUARD) ? json_decode(substr($content, strlen(GUARD)), true) : null;
     return is_array($entry) ? $entry : null;
+}
+
+/** Stores a new list and returns it. Null if the folder is not writable. */
+function createList(string $title, array $items, int $hours): ?array
+{
+    allLists(); // deletes expired lists
+    $list = [
+        'id' => bin2hex(random_bytes(16)),
+        'title' => $title,
+        'items' => $items,
+        'created' => time(),
+        'expires' => time() + $hours * 3600,
+    ];
+    return saveList($list) ? $list : null;
 }
 
 function saveList(array $list): bool

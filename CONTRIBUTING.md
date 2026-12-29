@@ -41,7 +41,8 @@ Bring! can only import lists from a public address, not from localhost.
 | `app/` | The application, exactly what people upload |
 | `app/api/`, `app/lists/`, `app/admin/` | Entry points: API, public pages, admin pages |
 | `app/src/functions.php` | Pure functions without side effects, covered by unit tests |
-| `app/src/app.php`, `auth.php`, `page.php` | Storage and JSON, account and tokens, HTML frame and texts |
+| `app/src/app.php`, `auth.php` | Storage and JSON, account and tokens |
+| `app/src/page.php`, `admin.php` | HTML frame and texts, pages of the admin area |
 | `website/` | Project website and design system |
 | `tests/` | Unit tests, HTTP tests and the test behind real web servers |
 

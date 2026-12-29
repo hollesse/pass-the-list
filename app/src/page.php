@@ -13,14 +13,21 @@ const PROJECT_URL = 'https://hollesse.github.io/bring-import/';
 
 const TEXTS = [
     'en' => [
-        'ingredient' => 'ingredient', 'ingredients' => 'ingredients', 'available' => 'available for another %s',
+        'ingredient' => 'item', 'ingredients' => 'items', 'available' => 'available for another %s',
         'add' => 'Add to Bring!',
-        'open' => 'Open in Bring!', 'hint' => 'In Bring! you can deselect what you already have.',
+        'share' => 'Share', 'linkCopied' => 'Link copied', 'hint' => 'In Bring! you can deselect what you already have.',
         'gone' => 'This list is no longer available', 'goneText' => 'Lists are only kept for a short time. Please create it again in the app it came from.',
-        'made' => 'Made with Bring Import', 'madeText' => 'Bring Import turns any ingredient list into a page like this one, ready for the Bring! shopping app. It is free, open source and runs on your own web hosting.',
+        'made' => 'Made with Bring Import', 'madeText' => 'Bring Import turns any shopping list into a page like this one, which you can share and add to the Bring! shopping app. It is free, open source and runs on your own web hosting.',
         'more' => 'Discover Bring Import',
         'delete' => 'Delete', 'cancel' => 'Cancel', 'admin' => 'Admin', 'menu' => 'Menu', 'signOut' => 'Sign out', 'settings' => 'Settings',
-        'lists' => 'Lists', 'noLists' => 'No lists right now. Lists sent to the API appear here until they expire.',
+        'lists' => 'Lists', 'noLists' => 'No lists right now. Create one, or let an app send it to the API.',
+        'newList' => 'New list', 'edit' => 'Edit list', 'change' => 'Edit', 'save' => 'Save', 'title' => 'Name', 'titleExample' => 'Barbecue on Saturday',
+        'items' => 'Items', 'item' => 'Item', 'newItem' => 'New item', 'addItem' => 'Add', 'remove' => 'Remove', 'itemExample' => '500 g carrots',
+        'itemsText' => 'Enter adds the item. If you paste several lines, each one becomes an item.',
+        'availableFor' => 'Available for', 'keep' => 'As before, another %s',
+        'listSaved' => 'The list has been saved. Now you can share it.',
+        'incomplete' => 'Please enter a name and at least one item.', 'tooLong' => 'At most 200 items are possible, with up to 200 characters each.',
+        'listGone' => 'This list has expired in the meantime. If you save it, it gets a new link.',
         'askList' => 'Delete this list?', 'askListText' => 'Its page and the link for Bring! will stop working right away.',
         'tokens' => 'API tokens', 'tokensText' => 'Every app that sends lists needs a token. Create a separate one for each app, so you can revoke it on its own.',
         'noTokens' => 'No tokens yet.', 'name' => 'Name', 'nameExample' => 'Meal planner', 'valid' => 'Valid for', 'create' => 'Create token',
@@ -46,14 +53,21 @@ const TEXTS = [
         'readOnly' => 'The data folder is not writable', 'readOnlyText' => 'Allow PHP to write to the folder data, then reload this page.',
     ],
     'de' => [
-        'ingredient' => 'Zutat', 'ingredients' => 'Zutaten', 'available' => 'noch %s verfügbar',
+        'ingredient' => 'Artikel', 'ingredients' => 'Artikel', 'available' => 'noch %s verfügbar',
         'add' => 'Zu Bring! hinzufügen',
-        'open' => 'In Bring! öffnen', 'hint' => 'In Bring! kannst du abwählen, was du schon hast.',
+        'share' => 'Teilen', 'linkCopied' => 'Link kopiert', 'hint' => 'In Bring! kannst du abwählen, was du schon hast.',
         'gone' => 'Diese Liste gibt es nicht mehr', 'goneText' => 'Listen werden nur kurz aufbewahrt. Bitte lege sie in der App, aus der sie kam, noch einmal an.',
-        'made' => 'Erstellt mit Bring Import', 'madeText' => 'Bring Import macht aus jeder Zutatenliste eine Seite wie diese, bereit für die Einkaufs-App Bring!. Kostenlos, Open Source und auf deinem eigenen Webspace.',
+        'made' => 'Erstellt mit Bring Import', 'madeText' => 'Bring Import macht aus jeder Einkaufsliste eine Seite wie diese, zum Teilen und Übernehmen in die Einkaufs-App Bring!. Kostenlos, Open Source und auf deinem eigenen Webspace.',
         'more' => 'Bring Import kennenlernen',
         'delete' => 'Löschen', 'cancel' => 'Abbrechen', 'admin' => 'Verwaltung', 'menu' => 'Menü', 'signOut' => 'Abmelden', 'settings' => 'Einstellungen',
-        'lists' => 'Listen', 'noLists' => 'Gerade keine Listen. Listen, die an die API gesendet werden, stehen hier bis zu ihrem Ablauf.',
+        'lists' => 'Listen', 'noLists' => 'Gerade keine Listen. Lege eine an oder lass sie von einer App an die API senden.',
+        'newList' => 'Neue Liste', 'edit' => 'Liste bearbeiten', 'change' => 'Bearbeiten', 'save' => 'Speichern', 'title' => 'Name', 'titleExample' => 'Grillen am Samstag',
+        'items' => 'Artikel', 'item' => 'Artikel', 'newItem' => 'Neuer Artikel', 'addItem' => 'Hinzufügen', 'remove' => 'Entfernen', 'itemExample' => '500 g Karotten',
+        'itemsText' => 'Mit Enter kommt der Artikel auf die Liste. Fügst du mehrere Zeilen ein, wird jede ein eigener Artikel.',
+        'availableFor' => 'Verfügbar für', 'keep' => 'Wie bisher, noch %s',
+        'listSaved' => 'Die Liste ist gespeichert. Jetzt kannst du sie teilen.',
+        'incomplete' => 'Bitte gib einen Namen und mindestens einen Artikel ein.', 'tooLong' => 'Möglich sind höchstens 200 Artikel mit je bis zu 200 Zeichen.',
+        'listGone' => 'Diese Liste ist inzwischen abgelaufen. Wenn du sie speicherst, bekommt sie einen neuen Link.',
         'askList' => 'Diese Liste löschen?', 'askListText' => 'Ihre Seite und der Link für Bring! funktionieren dann sofort nicht mehr.',
         'tokens' => 'API-Tokens', 'tokensText' => 'Jede App, die Listen sendet, braucht einen Token. Lege pro App einen eigenen an, dann kannst du ihn einzeln sperren.',
         'noTokens' => 'Noch keine Tokens.', 'name' => 'Name', 'nameExample' => 'Essensplaner', 'valid' => 'Gültig', 'create' => 'Token anlegen',
@@ -81,6 +95,7 @@ const TEXTS = [
 ];
 
 const TRASH_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+const SHARE_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v8h14v-8"/></svg>';
 const MENU_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path class="bars" d="M3 6h18M3 12h18M3 18h18"/><path class="cross" d="M5 5l14 14M19 5L5 19"/></svg>';
 
 function language(): string
@@ -104,14 +119,14 @@ function h(string $s): string
     return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/** "3 ingredients" */
+/** "3 items" */
 function ingredientCount(array $list): string
 {
     $count = count($list['items']);
     return $count . ' ' . text($count === 1 ? 'ingredient' : 'ingredients');
 }
 
-/** "3 ingredients, available for another 23 hours" */
+/** "3 items, available for another 23 hours" */
 function summary(array $list): string
 {
     return ingredientCount($list) . ', '
@@ -175,6 +190,15 @@ function sendMessage(int $status, string $title, string $text, string $root): ne
       </div>
     </main>
     HTML);
+}
+
+/** Opens the share menu of a phone or copies the link. The script share.js shows the button. $url is HTML. */
+function shareButton(string $title, string $url): string
+{
+    $title = h($title);
+    $label = h(text('share'));
+    $done = h(text('linkCopied'));
+    return "<button class=\"button share\" type=\"button\" hidden data-share=\"$url\" data-title=\"$title\" data-done=\"$done\">" . SHARE_ICON . "<span>$label</span></button>";
 }
 
 function brand(string $root): string

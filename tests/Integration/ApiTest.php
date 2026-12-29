@@ -120,7 +120,7 @@ final class ApiTest extends ServerTestCase
         $visible = preg_replace('~<script.*?</script>~s', '', $page['body']);
 
         self::assertStringNotContainsString($evil, $visible);
-        self::assertSame(5, substr_count($visible, '&quot;&gt;&lt;b&gt;x')); // twice the title
+        self::assertSame(8, substr_count($visible, '&quot;&gt;&lt;b&gt;x')); // title: 3 times and in the preview, name also in the preview
         self::assertStringContainsString("Content-Security-Policy: default-src 'none'; script-src 'self'", implode("\n", $page['headers']));
     }
 
@@ -134,7 +134,7 @@ final class ApiTest extends ServerTestCase
 
     public static function expiries(): array
     {
-        return [[1], [168]];
+        return [[1], [720]];
     }
 
     public function testReportsAFolderWithoutWriteAccess(): void
@@ -154,6 +154,16 @@ final class ApiTest extends ServerTestCase
         file_put_contents(self::$dir . '/data/token-' . hash('sha256', 'bi_x') . '.php', "<?php exit; ?>\n{\"name\":\"x\",\"created\":1}");
 
         self::assertSame(401, $this->call('GET', '/api/lists.php', null, 'Bearer bi_x')['status']);
+    }
+
+    public function testMessengersGetAPreviewWithoutLanguage(): void
+    {
+        $page = $this->call('GET', $this->path($this->call('POST', '/api/lists.php', self::LIST)), null, null)['body'];
+
+        self::assertStringContainsString('<meta property="og:title" content="Groceries">', $page);
+        self::assertStringContainsString('<meta property="og:description" content="Milk">', $page);
+        self::assertSame(1, preg_match('~og:image" content="([^"]+)"~', $page, $match));
+        self::assertSame(200, $this->call('GET', parse_url($match[1], PHP_URL_PATH), null, null)['status']);
     }
 
     public function testStoredFilesRevealNothing(): void
