@@ -14,14 +14,14 @@ final class AddressTest extends TestCase
 
     public static function addresses(): array
     {
-        $server = ['HTTP_HOST' => 'example.org', 'SCRIPT_NAME' => '/shop/api/lists/index.php'];
+        $server = ['HTTP_HOST' => 'example.org', 'SCRIPT_NAME' => '/shop/api/lists.php'];
         return [
-            'in a folder' => ['', $server, 2, 'http://example.org/shop'],
+            'in a folder' => ['', $server, 1, 'http://example.org/shop'],
             'in the web root' => ['', ['HTTP_HOST' => 'example.org', 'SCRIPT_NAME' => '/lists/index.php'], 1, 'http://example.org'],
-            'https' => ['', $server + ['HTTPS' => 'on'], 2, 'https://example.org/shop'],
-            'https switched off' => ['', $server + ['HTTPS' => 'off'], 2, 'http://example.org/shop'],
-            'with port' => ['', ['HTTP_HOST' => 'localhost:8080'] + $server, 2, 'http://localhost:8080/shop'],
-            'configured' => ['https://example.com/import/', $server, 2, 'https://example.com/import'],
+            'https' => ['', $server + ['HTTPS' => 'on'], 1, 'https://example.org/shop'],
+            'https switched off' => ['', $server + ['HTTPS' => 'off'], 1, 'http://example.org/shop'],
+            'with port' => ['', ['HTTP_HOST' => 'localhost:8080'] + $server, 1, 'http://localhost:8080/shop'],
+            'configured' => ['https://example.com/import/', $server, 1, 'https://example.com/import'],
         ];
     }
 

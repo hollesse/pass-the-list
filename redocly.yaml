@@ -1,5 +1,5 @@
 extends:
   - recommended
 rules:
-  # The paths are real folders on the web server, so they end with a slash.
+  # /lists/ is a real folder on the web server.
   no-path-trailing-slash: off

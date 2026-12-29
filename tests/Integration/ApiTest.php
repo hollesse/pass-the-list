@@ -19,7 +19,7 @@ final class ApiTest extends TestCase
     {
         self::$dir = sys_get_temp_dir() . '/bring-import-' . bin2hex(random_bytes(4));
         $app = dirname(__DIR__, 2) . '/app';
-        foreach (['', '/src', '/assets', '/admin', '/lists', '/api', '/api/lists/', '/data'] as $folder) {
+        foreach (['', '/src', '/assets', '/admin', '/lists', '/api', '/api/lists.php', '/data'] as $folder) {
             mkdir(self::$dir . $folder, 0700);
             foreach ($folder === '/data' ? [] : array_filter(glob("$app$folder/*"), 'is_file') as $file) {
                 copy($file, self::$dir . $folder . '/' . basename($file));
@@ -68,21 +68,21 @@ final class ApiTest extends TestCase
     {
         unlink(self::$dir . '/config.php');
 
-        self::assertSame(503, $this->call('POST', '/api/lists/', self::LIST)['status']);
+        self::assertSame(503, $this->call('POST', '/api/lists.php', self::LIST)['status']);
     }
 
     public function testIsLockedWithAShortPassword(): void
     {
         file_put_contents(self::$dir . '/config.php', "<?php return ['user' => 'test', 'password' => 'short'];");
 
-        self::assertSame(503, $this->call('POST', '/api/lists/', self::LIST, 'test:short')['status']);
+        self::assertSame(503, $this->call('POST', '/api/lists.php', self::LIST, 'test:short')['status']);
     }
 
     #[DataProvider('wrongCredentials')]
     public function testNeedsCredentials(?string $auth): void
     {
-        self::assertSame(401, $this->call('POST', '/api/lists/', self::LIST, $auth)['status']);
-        self::assertSame(401, $this->call('DELETE', '/api/lists/?id=' . str_repeat('a', 32), null, $auth)['status']);
+        self::assertSame(401, $this->call('POST', '/api/lists.php', self::LIST, $auth)['status']);
+        self::assertSame(401, $this->call('DELETE', '/api/lists.php?id=' . str_repeat('a', 32), null, $auth)['status']);
     }
 
     public static function wrongCredentials(): array
@@ -99,19 +99,19 @@ final class ApiTest extends TestCase
     public static function badRequests(): array
     {
         return [
-            'broken JSON' => [400, 'POST', '/api/lists/', '{'],
-            'wrong content type' => [415, 'POST', '/api/lists/', '{}', 'text/plain'],
-            'too large' => [413, 'POST', '/api/lists/', str_repeat(' ', 262145)],
-            'PUT on the API' => [405, 'PUT', '/api/lists/', ''],
+            'broken JSON' => [400, 'POST', '/api/lists.php', '{'],
+            'wrong content type' => [415, 'POST', '/api/lists.php', '{}', 'text/plain'],
+            'too large' => [413, 'POST', '/api/lists.php', str_repeat(' ', 262145)],
+            'PUT on the API' => [405, 'PUT', '/api/lists.php', ''],
             'unknown list' => [404, 'GET', '/lists/?id=' . str_repeat('a', 32), ''],
             'no list' => [404, 'GET', '/lists/', ''],
-            'path instead of an id' => [404, 'DELETE', '/api/lists/?id=../config', ''],
+            'path instead of an id' => [404, 'DELETE', '/api/lists.php?id=../config', ''],
         ];
     }
 
     public function testExplainsInvalidInput(): void
     {
-        $response = $this->call('POST', '/api/lists/', ['title' => 'x', 'items' => [['name' => 'a', 'amount' => '5']]]);
+        $response = $this->call('POST', '/api/lists.php', ['title' => 'x', 'items' => [['name' => 'a', 'amount' => '5']]]);
 
         self::assertSame(422, $response['status']);
         self::assertSame('/items/0/amount', $response['json']['errors'][0]['pointer']);
@@ -119,7 +119,7 @@ final class ApiTest extends TestCase
 
     public function testCreatesAPublicPageThatBringCanRead(): void
     {
-        $created = $this->call('POST', '/api/lists/', ['title' => 'Dinner </script><b>&', 'items' => [
+        $created = $this->call('POST', '/api/lists.php', ['title' => 'Dinner </script><b>&', 'items' => [
             ['name' => 'Carrots', 'amount' => 500, 'unit' => 'g'],
             ['name' => 'Parsley', 'note' => 'fresh'],
         ]]);
@@ -141,7 +141,7 @@ final class ApiTest extends TestCase
 
     public function testStoredFilesRevealNothing(): void
     {
-        $id = $this->call('POST', '/api/lists/', self::LIST)['json']['id'];
+        $id = $this->call('POST', '/api/lists.php', self::LIST)['json']['id'];
         [$file] = glob(self::$dir . '/data/*.php');
 
         self::assertStringNotContainsString($id, $file . file_get_contents($file, length: 20));
@@ -150,7 +150,7 @@ final class ApiTest extends TestCase
 
     public function testExpiredListsAreGone(): void
     {
-        $path = $this->path($this->call('POST', '/api/lists/', self::LIST));
+        $path = $this->path($this->call('POST', '/api/lists.php', self::LIST));
         $file = $this->expire();
 
         self::assertSame(404, $this->call('GET', $path, null, null)['status']);
@@ -159,9 +159,9 @@ final class ApiTest extends TestCase
 
     public function testCreatingAListDeletesExpiredOnes(): void
     {
-        $this->call('POST', '/api/lists/', self::LIST);
+        $this->call('POST', '/api/lists.php', self::LIST);
         $file = $this->expire();
-        $this->call('POST', '/api/lists/', self::LIST);
+        $this->call('POST', '/api/lists.php', self::LIST);
 
         self::assertFileDoesNotExist($file);
         self::assertCount(1, glob(self::$dir . '/data/*.php'));
@@ -169,8 +169,8 @@ final class ApiTest extends TestCase
 
     public function testDeletesAList(): void
     {
-        $created = $this->call('POST', '/api/lists/', self::LIST);
-        $path = '/api/lists/?id=' . $created['json']['id'];
+        $created = $this->call('POST', '/api/lists.php', self::LIST);
+        $path = '/api/lists.php?id=' . $created['json']['id'];
 
         self::assertSame(204, $this->call('DELETE', $path)['status']);
         self::assertSame(404, $this->call('DELETE', $path)['status']);
@@ -179,14 +179,14 @@ final class ApiTest extends TestCase
 
     public function testListsAllLists(): void
     {
-        self::assertSame(['lists' => []], $this->call('GET', '/api/lists/')['json']);
-        $created = $this->call('POST', '/api/lists/', self::LIST)['json'];
-        self::assertSame(['lists' => [$created]], $this->call('GET', '/api/lists/')['json']);
+        self::assertSame(['lists' => []], $this->call('GET', '/api/lists.php')['json']);
+        $created = $this->call('POST', '/api/lists.php', self::LIST)['json'];
+        self::assertSame(['lists' => [$created]], $this->call('GET', '/api/lists.php')['json']);
     }
 
     public function testThePageFollowsTheLanguageOfTheBrowser(): void
     {
-        $path = $this->path($this->call('POST', '/api/lists/', self::LIST));
+        $path = $this->path($this->call('POST', '/api/lists.php', self::LIST));
 
         self::assertStringContainsString('In Bring! öffnen', $this->call('GET', $path, null, null, language: 'de')['body']);
         self::assertStringContainsString('Open in Bring!', $this->call('GET', $path, null, null, language: 'fr')['body']);
@@ -194,7 +194,7 @@ final class ApiTest extends TestCase
 
     public function testTheAdminPageNeedsCredentials(): void
     {
-        $this->call('POST', '/api/lists/', self::LIST);
+        $this->call('POST', '/api/lists.php', self::LIST);
         $page = $this->call('GET', '/admin/', null, null);
 
         self::assertSame(401, $page['status']);
@@ -203,7 +203,7 @@ final class ApiTest extends TestCase
 
     public function testTheAdminPageShowsAndDeletesLists(): void
     {
-        $created = $this->call('POST', '/api/lists/', ['title' => '<b>Dinner'] + self::LIST);
+        $created = $this->call('POST', '/api/lists.php', ['title' => '<b>Dinner'] + self::LIST);
         $page = $this->call('GET', '/admin/')['body'];
         self::assertStringContainsString('&lt;b&gt;Dinner', $page);
         self::assertStringNotContainsString('<b>Dinner', $page);
@@ -212,16 +212,16 @@ final class ApiTest extends TestCase
         self::assertSame(1, preg_match('/name="token" value="([^"]+)"/', $page, $match));
         $form = http_build_query(['id' => $created['json']['id'], 'token' => $match[1]]);
         self::assertStringContainsString('The list has been deleted.', $this->submit($form)['body']);
-        self::assertSame([], $this->call('GET', '/api/lists/')['json']['lists']);
+        self::assertSame([], $this->call('GET', '/api/lists.php')['json']['lists']);
     }
 
     #[DataProvider('forgedTokens')]
     public function testTheAdminPageRejectsForgedForms(array $token): void
     {
-        $id = $this->call('POST', '/api/lists/', self::LIST)['json']['id'];
+        $id = $this->call('POST', '/api/lists.php', self::LIST)['json']['id'];
         $this->submit(http_build_query(['id' => $id] + $token));
 
-        self::assertCount(1, $this->call('GET', '/api/lists/')['json']['lists']);
+        self::assertCount(1, $this->call('GET', '/api/lists.php')['json']['lists']);
     }
 
     public static function forgedTokens(): array
@@ -233,7 +233,7 @@ final class ApiTest extends TestCase
     {
         file_put_contents(self::$dir . '/config.php', "<?php return ['user' => 'test', 'password' => 'a-long-password', 'baseUrl' => 'https://example.org/shop/'];");
 
-        self::assertStringStartsWith('https://example.org/shop/lists/?id=', $this->call('POST', '/api/lists/', self::LIST)['json']['url']);
+        self::assertStringStartsWith('https://example.org/shop/lists/?id=', $this->call('POST', '/api/lists.php', self::LIST)['json']['url']);
     }
 
     /** Sets the expiry of the only stored list to the past and returns its file. */

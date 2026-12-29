@@ -7,9 +7,7 @@ info:
     Send ingredients with amounts and get back a link that opens the list in Bring!.
 
     The page of a list is public, because the Bring! server has to read it.
-    It expires after the chosen time. Creating and deleting lists requires Basic Auth.
-
-    Mind the slash at the end of the paths. Without it, many servers redirect the request.
+    It expires after the chosen time. The API requires Basic Auth.
   license:
     name: MIT
     identifier: MIT
@@ -26,7 +24,7 @@ tags:
   - name: Lists
     description: Create, view and delete lists
 paths:
-  /api/lists/:
+  /api/lists.php:
     get:
       tags: [Lists]
       operationId: getLists

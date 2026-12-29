@@ -52,7 +52,7 @@ bitte darauf achten, dass sie PHP-Dateien ausführen und nie als Text ausliefern
 ## Benutzen
 
 ```sh
-curl -u bring-import:PASSWORT https://example.org/bring-import/api/lists/ \
+curl -u bring-import:PASSWORT https://example.org/bring-import/api/lists.php \
   -H 'Content-Type: application/json' \
   -d '{
     "title": "Einkaufsliste",
@@ -76,9 +76,6 @@ Die Antwort enthält `bringUrl`. Diesen Link auf dem Handy öffnen.
 | `expiresInHours` | nein | 1 bis 168, Standard 24 |
 
 Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) (auf Englisch).
-
-Der Schrägstrich am Ende der Adresse ist wichtig. Ohne ihn leiten viele Server die Anfrage um, und die Liste
-geht verloren.
 
 ## Die Seiten
 

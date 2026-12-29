@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 // The API, described in openapi.yaml: GET shows all lists, POST creates one, DELETE ?id=... removes one.
 
-require __DIR__ . '/../../src/app.php';
+require __DIR__ . '/../src/app.php';
 
 const MAX_BODY = 262144;
 
@@ -14,7 +14,7 @@ if ($status === 503) {
     problem(401, 'Authentication required');
 }
 
-$base = baseUrl(config('baseUrl'), $_SERVER, 2);
+$base = baseUrl(config('baseUrl'), $_SERVER, 1);
 
 switch ($_SERVER['REQUEST_METHOD']) {
     case 'GET':

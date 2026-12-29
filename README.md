@@ -56,7 +56,7 @@ PHP files and never delivers them as text.
 ## Usage
 
 ```sh
-curl -u bring-import:PASSWORD https://example.org/bring-import/api/lists/ \
+curl -u bring-import:PASSWORD https://example.org/bring-import/api/lists.php \
   -H 'Content-Type: application/json' \
   -d '{
     "title": "Groceries",
@@ -80,8 +80,6 @@ The response contains `bringUrl`. Open that link on your phone.
 | `expiresInHours` | no | 1 to 168, default 24 |
 
 Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yaml).
-
-Mind the slash at the end of the address. Without it, many servers redirect the request and the list gets lost.
 
 ## The pages
 
