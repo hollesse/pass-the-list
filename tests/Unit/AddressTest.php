@@ -20,6 +20,8 @@ final class AddressTest extends TestCase
             'in the web root' => ['', ['HTTP_HOST' => 'example.org', 'SCRIPT_NAME' => '/lists/index.php'], 1, 'http://example.org'],
             'https' => ['', $server + ['HTTPS' => 'on'], 1, 'https://example.org/shop'],
             'https switched off' => ['', $server + ['HTTPS' => 'off'], 1, 'http://example.org/shop'],
+            'https at the proxy' => ['', $server + ['HTTP_X_FORWARDED_PROTO' => 'https'], 1, 'https://example.org/shop'],
+            'space in the folder' => ['', ['SCRIPT_NAME' => '/my shop/api/lists.php'] + $server, 1, 'http://example.org/my%20shop'],
             'with port' => ['', ['HTTP_HOST' => 'localhost:8080'] + $server, 1, 'http://localhost:8080/shop'],
             'configured' => ['https://example.com/import/', $server, 1, 'https://example.com/import'],
         ];

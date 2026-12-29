@@ -6,6 +6,8 @@ declare(strict_types=1);
 const MAX_ITEMS = 200;
 const DEFAULT_HOURS = 24;
 const MAX_HOURS = 168;
+const MIN_PASSWORD = 12;
+const MAX_PASSWORD = 72;
 
 /** @return array{0: array, 1: list<array{pointer: string, message: string}>} */
 function validate(mixed $body): array
@@ -151,8 +153,10 @@ function baseUrl(string $configured, array $server, int $depth): string
     if ($configured !== '') {
         return rtrim($configured, '/');
     }
-    $https = !in_array(strtolower($server['HTTPS'] ?? ''), ['', 'off'], true);
-    return ($https ? 'https' : 'http') . '://' . $server['HTTP_HOST'] . rootPath($server['SCRIPT_NAME'], $depth);
+    $https = !in_array(strtolower($server['HTTPS'] ?? ''), ['', 'off'], true)
+        || strtolower($server['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    $path = implode('/', array_map('rawurlencode', explode('/', rootPath($server['SCRIPT_NAME'], $depth))));
+    return ($https ? 'https' : 'http') . '://' . ($server['HTTP_HOST'] ?? 'localhost') . $path;
 }
 
 function isListId(mixed $id): bool
@@ -204,20 +208,51 @@ function remainingTime(int $seconds, string $language): string
     return $count . ' ' . $words[$language][$unit][$count === 1 ? 0 : 1];
 }
 
-/** Protects the forms of the admin page: other websites cannot know this value. */
-function formToken(string $user, string $password): string
-{
-    return hash_hmac('sha256', "form:$user", $password);
-}
-
-/** Checks Basic Auth. Depending on the server, PHP receives the credentials in different variables. */
-function isAuthorized(string $user, string $password, array $server): bool
+/** The token of an API request. Some servers only pass the header on under another name. */
+function bearerToken(array $server): ?string
 {
     $header = $server['HTTP_AUTHORIZATION'] ?? $server['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
-    if ($header !== '') {
-        $given = preg_match('/^Basic\s+(\S+)$/i', $header, $m) ? (string) base64_decode($m[1], true) : '';
-    } else {
-        $given = ($server['PHP_AUTH_USER'] ?? '') . ':' . ($server['PHP_AUTH_PW'] ?? '');
-    }
-    return hash_equals(hash('sha256', "$user:$password"), hash('sha256', $given));
+    return preg_match('/^Bearer +(\S+)$/iD', $header, $m) ? $m[1] : null;
+}
+
+/** Protects the forms of a session: other websites cannot know this value. */
+function formToken(string $session): string
+{
+    return hash_hmac('sha256', 'form', $session);
+}
+
+/** bcrypt ignores everything after 72 bytes or a null byte, so such passwords are not accepted. */
+function isPasswordAllowed(string $password): bool
+{
+    return strlen($password) >= MIN_PASSWORD && strlen($password) <= MAX_PASSWORD && !str_contains($password, "\0");
+}
+
+/** Text from a form in one line, or null if it is empty, too long or not valid. */
+function shortText(mixed $value, int $max): ?string
+{
+    $text = is_string($value) ? trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', $value)) : '';
+    return $text === '' || preg_match_all('/./u', $text) > $max ? null : $text;
+}
+
+/** The address of the visitor. Behind a proxy it is in a header, where only the last entry comes from the proxy. */
+function clientAddress(array $server, string $header): string
+{
+    $entries = explode(',', $server['HTTP_' . strtoupper(strtr($header, '-', '_'))] ?? '');
+    $address = $header === '' ? '' : trim(end($entries));
+    return filter_var($address, FILTER_VALIDATE_IP) ? $address : $server['REMOTE_ADDR'] ?? '';
+}
+
+/** The network an address belongs to. With IPv6 a single connection has countless addresses. */
+function network(string $address): string
+{
+    $bytes = @inet_pton($address);
+    return $bytes !== false && strlen($bytes) === 16 && !str_starts_with($bytes, str_repeat("\0", 10) . "\xff\xff")
+        ? inet_ntop(substr($bytes, 0, 8) . str_repeat("\0", 8)) . '/64'
+        : $address;
+}
+
+/** Whether the request goes to the own computer, where HTTPS is not needed. */
+function isLocal(string $host): bool
+{
+    return preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/iD', $host) === 1;
 }

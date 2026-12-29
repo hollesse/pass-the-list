@@ -8,7 +8,6 @@ php=bring-import-php-$$
 trap 'docker rm -f "$web" "$php" >/dev/null 2>&1 || true; docker network rm "$web" >/dev/null 2>&1 || true; rm -rf "$dir"' EXIT
 
 cp -r "$root/app" "$dir/bring-import"
-echo "<?php return ['user' => 'test', 'password' => 'a-long-password'];" > "$dir/bring-import/config.php"
 chmod -R a+rX "$dir"
 chmod a+rwx "$dir/bring-import/data"
 
@@ -39,6 +38,7 @@ json='{"title":"Groceries","items":[{"name":"Milk","amount":1,"unit":"l"}]}'
 
 status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 create() { curl -s -H 'Content-Type: application/json' -d "$json" "$@"; }
+browser() { curl -s -b "$dir/cookies" -c "$dir/cookies" "$@"; }
 fail() { echo "FAILED $1"; docker logs "$web" 2>&1 | tail -n 20; exit 1; }
 equal() { # description, expected, actual
   if [ "$2" = "$3" ]; then echo "ok   $1"; else fail "$1: expected $2, got $3"; fi
@@ -50,18 +50,32 @@ hidden() { # description, address, secret text
 for _ in $(seq 30); do [ "$(status "$base/api/lists.php")" = 401 ] && break; sleep 1; done
 
 equal 'no credentials 401' 401 "$(status -H 'Content-Type: application/json' -d "$json" "$base/api/lists.php")"
-created=$(create -u test:a-long-password "$base/api/lists.php")
+
+equal 'setup is offered' 1 "$(browser "$base/admin/" | grep -cF 'name="code"')"
+hidden 'setup code is not public' "$base/data/setup-code.php" Setup
+code=$(sed -n 's/^Setup code: //p' "$dir/bring-import/data/setup-code.php")
+equal 'create the account 303' 303 "$(browser -o /dev/null -w '%{http_code}' -d "code=$code&user=test&password=a-long-password" "$base/admin/")"
+form=$(browser "$base/admin/" | sed -n 's/.*name="form" value="\([^"]*\)".*/\1/p' | head -n1)
+token=$(browser -d "form=$form&action=create-token&name=Test&days=30" "$base/admin/" | grep -o 'bi_[a-f0-9]*' | head -n1)
+[ -n "$token" ] || fail 'create a token'
+echo 'ok   token created'
+auth="Authorization: Bearer $token"
+
+created=$(create -H "$auth" "$base/api/lists.php")
 url=$(sed -n 's/.*"url":"\([^"]*\)".*/\1/p' <<< "$created")
 [ -n "$url" ] || fail "create a list: $created"
 equal 'list is public' 200 "$(status "$url")"
 equal 'page contains the ingredient' 1 "$(curl -s "$url" | grep -cF '"recipeIngredient":["1 l Milk"]')"
-file=$(cd "$dir/bring-import/data" && echo *.php)
+file=$(cd "$dir/bring-import/data" && echo list-*.php)
 hidden 'stored list reveals nothing' "$base/data/$file" Milk
 hidden 'data folder is not listed' "$base/data/" "$file"
-hidden 'config.php reveals nothing' "$base/config.php" a-long-password
+hidden 'account reveals nothing' "$base/data/account.php" test
 hidden 'program files reveal nothing' "$base/src/app.php" php
-equal 'admin page needs credentials' 401 "$(status "$base/admin/")"
-equal 'admin page shows the list' 1 "$(curl -s -u test:a-long-password "$base/admin/" | grep -cF '>Groceries</a></h3>')"
+hidden 'admin page needs the session' "$base/admin/" Groceries
+equal 'admin page shows the list' 1 "$(browser "$base/admin/" | grep -cF '>Groceries</a></h3>')"
 equal 'style sheet is delivered' 200 "$(status "$base/assets/ds.css")"
-equal 'delete 204' 204 "$(status -u test:a-long-password -X DELETE "$base/api/lists.php?id=${url##*=}")"
+equal 'delete 204' 204 "$(status -H "$auth" -X DELETE "$base/api/lists.php?id=${url##*=}")"
+browser -o /dev/null -d "form=$form&action=switch-off" "$base/admin/"
+equal 'admin page can be switched off' 404 "$(status "$base/admin/")"
+equal 'API still works' 200 "$(status -H "$auth" "$base/api/lists.php")"
 echo 'All good'

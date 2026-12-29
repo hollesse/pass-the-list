@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
 
-// Shared by all entry points: configuration, sign-in, stored lists and JSON answers.
+// Shared by all entry points: configuration, stored files and JSON answers.
 
 require __DIR__ . '/functions.php';
+require __DIR__ . '/auth.php';
 
 const DATA_DIR = __DIR__ . '/../data';
-// Every list is stored in a .php file starting with this line, so requesting the file directly shows nothing.
+// Everything is stored in a .php file starting with this line, so requesting the file directly shows nothing.
 const GUARD = "<?php exit; ?>\n";
 
 ini_set('display_errors', '0');
@@ -15,7 +16,8 @@ header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
 header('Cache-Control: no-store');
 set_exception_handler(function (Throwable $e): void {
-    error_log('bring-import: ' . $e);
+    // Without the stack trace, it could contain passwords.
+    error_log("bring-import: {$e->getMessage()} in {$e->getFile()}:{$e->getLine()}");
     problem(500, 'Internal error');
 });
 
@@ -26,23 +28,49 @@ function config(string $key): string
     return (string) ($config[$key] ?? '');
 }
 
-/** Returns 200, or the status to answer with: 503 without configuration, 401 without valid credentials. */
-function signIn(): int
+/** Whether passwords and tokens are safe on their way: over HTTPS, or on the same computer. */
+function isSafeConnection(): bool
 {
-    if (config('user') === '' || strlen(config('password')) < 12) {
-        return 503;
+    return usesHttps() || isLocal($_SERVER['HTTP_HOST'] ?? '');
+}
+
+function usesHttps(): bool
+{
+    return str_starts_with(baseUrl(config('baseUrl'), $_SERVER, 1), 'https://');
+}
+
+function dataFile(string $name): string
+{
+    return DATA_DIR . "/$name.php";
+}
+
+/** Mode "x" only succeeds if the file does not exist yet. */
+function writeEntry(string $file, array $entry, string $mode = 'w'): bool
+{
+    $content = GUARD . json_encode($entry, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    $handle = @fopen($file, $mode);
+    if (!$handle) {
+        return false;
     }
-    if (!isAuthorized(config('user'), config('password'), $_SERVER)) {
-        header('WWW-Authenticate: Basic realm="Bring Import", charset="UTF-8"');
-        return 401;
+    @chmod($file, 0600);
+    $done = fwrite($handle, $content) === strlen($content);
+    fclose($handle);
+    if (!$done) {
+        @unlink($file);
     }
-    return 200;
+    return $done;
+}
+
+function readEntry(string $file): ?array
+{
+    $content = (string) @file_get_contents($file);
+    $entry = str_starts_with($content, GUARD) ? json_decode(substr($content, strlen(GUARD)), true) : null;
+    return is_array($entry) ? $entry : null;
 }
 
 function saveList(array $list): bool
 {
-    $json = json_encode($list, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-    return @file_put_contents(listFile($list['id']), GUARD . $json, LOCK_EX) !== false;
+    return writeEntry(listFile($list['id']), $list);
 }
 
 function loadList(mixed $id): ?array
@@ -58,7 +86,7 @@ function deleteList(mixed $id): bool
 /** All lists that have not expired, newest first. */
 function allLists(): array
 {
-    $lists = array_filter(array_map(readList(...), glob(DATA_DIR . '/*.php') ?: []));
+    $lists = array_filter(array_map(readList(...), glob(dataFile('list-*')) ?: []));
     usort($lists, fn ($a, $b) => $b['created'] <=> $a['created']);
     return $lists;
 }
@@ -66,14 +94,13 @@ function allLists(): array
 /** The file name is a hash, so a directory listing would not reveal the address of a list. */
 function listFile(string $id): string
 {
-    return DATA_DIR . '/' . hash('sha256', $id) . '.php';
+    return dataFile('list-' . hash('sha256', $id));
 }
 
 /** Reads a stored list. An expired one is deleted on this occasion, so no cron job is needed. */
 function readList(string $file): ?array
 {
-    $raw = @file_get_contents($file);
-    $list = $raw === false ? null : json_decode(substr($raw, strlen(GUARD)), true);
+    $list = readEntry($file);
     if ($list && $list['expires'] <= time()) {
         @unlink($file);
         return null;

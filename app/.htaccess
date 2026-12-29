@@ -1,2 +1,2 @@
-# Some hosts do not pass Basic Auth on to PHP otherwise. Nothing else depends on this file.
+# Some hosts do not pass the token of the API on to PHP otherwise. Nothing else depends on this file.
 SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1

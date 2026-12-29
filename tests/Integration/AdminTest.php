@@ -1,0 +1,359 @@
+<?php
+declare(strict_types=1);
+
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/** The admin page: setup, sign-in, tokens and switching it off, including attempts to get around them. */
+final class AdminTest extends ServerTestCase
+{
+    private const LOGIN = ['user' => 'admin', 'password' => 'a-long-password'];
+
+    private string $cookie = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->cookie = '';
+    }
+
+    public function testTheSetupNeedsTheCodeFromTheFiles(): void
+    {
+        $page = $this->open();
+        self::assertStringContainsString('Create your admin account', $page['body']);
+        self::assertStringNotContainsString($this->code(), $page['body']);
+        self::assertSame(0600, fileperms($this->data('setup-code')) & 0777);
+        self::assertStringNotContainsString($this->code(), $this->call('GET', '/data/setup-code.php')['body']);
+
+        self::assertSame(403, $this->submit(['code' => 'aaaa-aaaa-aaaa-aaaa'] + self::LOGIN)['status']);
+        self::assertSame(403, $this->submit(['code' => ''] + self::LOGIN)['status']);
+        self::assertFileDoesNotExist($this->data('account'));
+
+        self::assertSame(303, $this->submit(['code' => strtoupper($this->code())] + self::LOGIN)['status']);
+        self::assertStringContainsString('API tokens', $this->open()['body']);
+        self::assertFileDoesNotExist($this->data('setup-code'));
+    }
+
+    #[DataProvider('badAccounts')]
+    public function testTheSetupRejectsWeakAccounts(string $user, string $password): void
+    {
+        $this->open();
+
+        self::assertSame(403, $this->submit(['code' => $this->code(), 'user' => $user, 'password' => $password])['status']);
+        self::assertFileDoesNotExist($this->data('account'));
+    }
+
+    public static function badAccounts(): array
+    {
+        return [
+            'short password' => ['admin', 'elevenchars'],
+            'password longer than bcrypt reads' => ['admin', str_repeat('a', 73)],
+            'null byte' => ['admin', "a-long\0password"],
+            'no user' => [' ', 'a-long-password'],
+        ];
+    }
+
+    public function testTheSetupWorksOnlyOnce(): void
+    {
+        $this->signUp();
+        $before = file_get_contents($this->data('account'));
+        $this->cookie = '';
+
+        self::assertSame(403, $this->submit(['code' => 'aaaa-aaaa-aaaa-aaaa', 'user' => 'other', 'password' => 'another-password'])['status']);
+        self::assertSame($before, file_get_contents($this->data('account')));
+        self::assertFileDoesNotExist($this->data('setup-code'));
+    }
+
+    public function testADamagedAccountDoesNotOpenTheSetup(): void
+    {
+        file_put_contents($this->data('account'), '');
+
+        self::assertSame(500, $this->open()['status']);
+        self::assertFileDoesNotExist($this->data('setup-code'));
+    }
+
+    public function testStoresNoSecrets(): void
+    {
+        $this->signUp();
+        $token = $this->createToken();
+        $files = implode("\n", array_map(fn ($file) => $file . file_get_contents($file), glob($this->data('*'))));
+
+        self::assertStringNotContainsString('a-long-password', $files);
+        self::assertStringNotContainsString($token, $files);
+        self::assertStringNotContainsString(explode('=', $this->cookie)[1], $files);
+        foreach (glob($this->data('*')) as $file) {
+            self::assertSame(0600, fileperms($file) & 0777, $file);
+            self::assertSame('', $this->call('GET', '/data/' . basename($file))['body']);
+        }
+    }
+
+    #[DataProvider('wrongLogins')]
+    public function testRejectsWrongLogins(array $login): void
+    {
+        $this->signUp();
+        $this->cookie = '';
+        $answer = $this->submit($login);
+
+        self::assertSame(403, $answer['status']);
+        self::assertStringContainsString('User or password is not correct.', $answer['body']);
+        self::assertSame('', $this->cookie);
+    }
+
+    public static function wrongLogins(): array
+    {
+        return [
+            'password' => [['password' => 'wrong'] + self::LOGIN],
+            'user' => [['user' => 'other'] + self::LOGIN],
+            'user in other case' => [['user' => 'ADMIN'] + self::LOGIN],
+            'arrays' => [['user' => ['admin'], 'password' => ['a-long-password']]],
+            'null byte' => [['password' => "a-long-password\0"] + self::LOGIN],
+        ];
+    }
+
+    public function testSignsInAndOut(): void
+    {
+        $this->signUp();
+        $first = $this->cookie;
+        $this->submit(['action' => 'sign-out'] + $this->form());
+        self::assertStringNotContainsString('API tokens', $this->open()['body']);
+        $this->cookie = $first;
+        self::assertStringNotContainsString('API tokens', $this->open()['body'], 'The session must end on the server');
+
+        self::assertSame(303, $this->submit(self::LOGIN)['status']);
+        self::assertNotSame($first, $this->cookie);
+        self::assertStringContainsString('API tokens', $this->open()['body']);
+    }
+
+    public function testProtectsTheSessionCookie(): void
+    {
+        $this->open();
+        $local = $this->submit(['code' => $this->code()] + self::LOGIN);
+        self::assertMatchesRegularExpression('~^Set-Cookie: bring-import=[a-f0-9]{64}; path=/admin/; HttpOnly; SameSite=Strict$~mi', implode("\n", $local['headers']));
+
+        $this->cookie = '';
+        $public = $this->submit(self::LOGIN, ['Host: example.org', 'X-Forwarded-Proto: https']);
+        self::assertMatchesRegularExpression('~^Set-Cookie: __Secure-bring-import=[a-f0-9]{64}; path=/admin/; secure; HttpOnly; SameSite=Strict$~mi', implode("\n", $public['headers']));
+    }
+
+    #[DataProvider('endedSessions')]
+    public function testSessionsEnd(callable $change): void
+    {
+        $this->signUp();
+        $change($this->data('account'), glob($this->data('session-*'))[0]);
+
+        self::assertStringNotContainsString('API tokens', $this->open()['body']);
+    }
+
+    public static function endedSessions(): array
+    {
+        return [
+            'without activity' => [fn ($account, $session) => touch($session, time() - 3601)],
+            'after eight hours' => [function ($account, $session): void {
+                file_put_contents($session, preg_replace('/"created":\d+/', '"created":' . (time() - 28801), file_get_contents($session)));
+            }],
+            'with a new account' => [function ($account, $session): void {
+                file_put_contents($account, "<?php exit; ?>\n" . json_encode(['user' => 'admin', 'password' => password_hash('x', PASSWORD_BCRYPT)]));
+            }],
+        ];
+    }
+
+    public function testRejectsInventedSessions(): void
+    {
+        $this->signUp();
+        foreach ([str_repeat('a', 64), '../account', ''] as $id) {
+            $this->cookie = "bring-import=$id";
+            self::assertStringNotContainsString('API tokens', $this->open()['body']);
+        }
+    }
+
+    public function testLimitsAttempts(): void
+    {
+        $this->signUp();
+        $this->cookie = '';
+        for ($i = 0; $i < 5; $i++) {
+            self::assertSame(403, $this->submit(['password' => 'wrong'] + self::LOGIN)['status']);
+        }
+        self::assertSame(429, $this->submit(self::LOGIN)['status'], 'Even the right password has to wait');
+        self::assertSame(429, $this->submit(self::LOGIN, ['X-Forwarded-For: 192.0.2.1'])['status']);
+
+        [$file] = glob($this->data('attempts-*'));
+        file_put_contents($file, preg_replace('/"until":\d+/', '"until":1', file_get_contents($file)));
+        self::assertSame(303, $this->submit(self::LOGIN)['status']);
+        self::assertSame([], glob($this->data('attempts-*')));
+    }
+
+    public function testBehindAProxyOnlyTheAttackerIsBlocked(): void
+    {
+        $this->signUp();
+        file_put_contents(self::$dir . '/config.php', "<?php return ['ipHeader' => 'X-Forwarded-For'];");
+        for ($i = 0; $i < 6; $i++) {
+            $this->cookie = '';
+            $last = $this->submit(['password' => 'wrong'] + self::LOGIN, ["X-Forwarded-For: 192.0.2.$i, 198.51.100.1"]);
+        }
+        self::assertSame(429, $last['status']);
+        self::assertSame(303, $this->submit(self::LOGIN, ['X-Forwarded-For: 198.51.100.2'])['status']);
+    }
+
+    public function testLimitsAttemptsInTheSetup(): void
+    {
+        $this->open();
+        for ($i = 0; $i < 5; $i++) {
+            $this->submit(['code' => 'aaaa-aaaa-aaaa-aaaa'] + self::LOGIN);
+        }
+
+        self::assertSame(429, $this->submit(['code' => $this->code()] + self::LOGIN)['status']);
+        self::assertFileDoesNotExist($this->data('account'));
+    }
+
+    public function testNeedsHttpsUnlessLocal(): void
+    {
+        $page = $this->call('GET', '/admin/', headers: ['Host: example.org']);
+
+        self::assertSame(403, $page['status']);
+        self::assertStringNotContainsString('<form', $page['body']);
+    }
+
+    public function testATokenWorksUntilItIsDeleted(): void
+    {
+        $this->signUp();
+        $token = $this->createToken();
+        self::assertStringNotContainsString($token, $this->open()['body'], 'A token is shown only once');
+        self::assertStringContainsString('never used', $this->open()['body']);
+        self::assertSame(200, $this->call('GET', '/api/lists.php', null, "Bearer $token")['status']);
+        self::assertStringNotContainsString('never used', $this->open()['body']);
+
+        $this->submit(['action' => 'delete-token', 'id' => hash('sha256', $token)] + $this->form());
+        self::assertSame(401, $this->call('GET', '/api/lists.php', null, "Bearer $token")['status']);
+    }
+
+    public function testShowsWhenATokenHasExpired(): void
+    {
+        $this->signUp();
+        $this->storeToken(1);
+
+        self::assertStringContainsString('expired, last used', $this->open()['body']);
+    }
+
+    #[DataProvider('badTokens')]
+    public function testRejectsBadTokenForms(array $fields): void
+    {
+        $this->signUp();
+        $this->submit($fields + ['action' => 'create-token', 'name' => 'App', 'days' => '30'] + $this->form());
+
+        self::assertSame([], glob($this->data('token-*')));
+    }
+
+    public static function badTokens(): array
+    {
+        return ['no name' => [['name' => ' ']], 'long name' => [['name' => str_repeat('a', 61)]], 'days' => [['days' => '31']], 'text' => [['days' => '30x']]];
+    }
+
+    public function testShowsAndDeletesLists(): void
+    {
+        $this->signUp();
+        $list = $this->call('POST', '/api/lists.php', ['title' => '<b>Dinner', 'items' => [['name' => 'Milk']]], 'Bearer ' . $this->storeToken(null))['json'];
+        $page = $this->open()['body'];
+        self::assertStringContainsString('&lt;b&gt;Dinner', $page);
+        self::assertStringNotContainsString('<b>Dinner', $page);
+        self::assertStringContainsString($list['url'], $page);
+
+        $answer = $this->submit(['action' => 'delete-list', 'id' => $list['id']] + $this->form());
+        self::assertContains('Location: ./?message=listDeleted', $answer['headers']);
+        self::assertSame([], glob($this->data('list-*')));
+    }
+
+    #[DataProvider('forgedForms')]
+    public function testRejectsForgedForms(array $form, array $headers = []): void
+    {
+        $this->signUp();
+        $this->submit($form + ['action' => 'switch-off'], $headers);
+        $this->submit($form + ['action' => 'create-token', 'name' => 'x', 'days' => '0'], $headers);
+
+        self::assertFileDoesNotExist($this->data('admin-off'));
+        self::assertSame([], glob($this->data('token-*')));
+    }
+
+    public static function forgedForms(): array
+    {
+        return ['missing' => [[]], 'wrong' => [['form' => 'x']], 'array' => [['form' => ['x']]]];
+    }
+
+    public function testRejectsFormsFromOtherWebsites(): void
+    {
+        $this->signUp();
+        $answer = $this->submit(['action' => 'switch-off'] + $this->form(), ['Sec-Fetch-Site: cross-site']);
+
+        self::assertSame(403, $answer['status']);
+        self::assertFileDoesNotExist($this->data('admin-off'));
+    }
+
+    public function testOnlyTheFilesBringTheAdminPageBack(): void
+    {
+        $this->signUp();
+        $token = $this->createToken();
+        $form = $this->form();
+        $this->submit(['action' => 'switch-off'] + $form);
+
+        self::assertSame(404, $this->open()['status']);
+        self::assertSame(404, $this->submit(self::LOGIN)['status']);
+        self::assertSame([], glob($this->data('session-*')));
+        self::assertSame(200, $this->call('GET', '/api/lists.php', null, "Bearer $token")['status']);
+
+        unlink($this->data('admin-off'));
+        self::assertSame(303, $this->submit(self::LOGIN)['status']);
+    }
+
+    public function testNoSetupWhileSwitchedOff(): void
+    {
+        touch($this->data('admin-off'));
+
+        self::assertSame(404, $this->open()['status']);
+        self::assertFileDoesNotExist($this->data('setup-code'));
+    }
+
+    private function signUp(): void
+    {
+        $this->open();
+        self::assertSame(303, $this->submit(['code' => $this->code()] + self::LOGIN)['status']);
+    }
+
+    private function createToken(): string
+    {
+        $page = $this->submit(['action' => 'create-token', 'name' => 'App', 'days' => '30'] + $this->form());
+        self::assertSame(1, preg_match('/bi_[a-f0-9]{48}/', $page['body'], $match));
+        return $match[0];
+    }
+
+    private function code(): string
+    {
+        self::assertSame(1, preg_match('/Setup code: (\S+)/', file_get_contents($this->data('setup-code')), $match));
+        return $match[1];
+    }
+
+    /** The hidden field that every form of a signed-in page has. */
+    private function form(): array
+    {
+        self::assertSame(1, preg_match('/name="form" value="([^"]+)"/', $this->open()['body'], $match));
+        return ['form' => $match[1]];
+    }
+
+    private function data(string $name): string
+    {
+        return self::$dir . "/data/$name.php";
+    }
+
+    private function open(): array
+    {
+        return $this->call('GET', '/admin/', headers: ["Cookie: $this->cookie"]);
+    }
+
+    /** Sends a form of the admin page and keeps the cookie, like a browser. */
+    private function submit(array $fields, array $headers = []): array
+    {
+        $headers[] = "Cookie: $this->cookie";
+        $answer = $this->call('POST', '/admin/', http_build_query($fields), type: 'application/x-www-form-urlencoded', headers: $headers);
+        if (preg_match('/^Set-Cookie: ([^;]+)/mi', implode("\n", $answer['headers']), $match)) {
+            $this->cookie = $match[1];
+        }
+        return $answer;
+    }
+}

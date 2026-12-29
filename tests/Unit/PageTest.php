@@ -43,13 +43,28 @@ final class PageTest extends TestCase
         ];
     }
 
-    public function testTheFormTokenDependsOnUserAndPassword(): void
+    public function testTheFormTokenBelongsToTheSession(): void
     {
-        $token = formToken('shop', 'a-long-password');
+        self::assertSame(formToken('one'), formToken('one'));
+        self::assertNotSame(formToken('one'), formToken('two'));
+        self::assertStringNotContainsString('session-id', formToken('session-id'));
+    }
 
-        self::assertSame($token, formToken('shop', 'a-long-password'));
-        self::assertNotSame($token, formToken('other', 'a-long-password'));
-        self::assertNotSame($token, formToken('shop', 'another-password'));
-        self::assertStringNotContainsString('a-long-password', $token);
+    #[DataProvider('texts')]
+    public function testCleansTextFromForms(mixed $value, ?string $expected): void
+    {
+        self::assertSame($expected, shortText($value, 5));
+    }
+
+    public static function texts(): array
+    {
+        return [
+            'spaces and lines' => [" a\n\tb ", 'a b'],
+            'umlauts count once' => ['äöüäö', 'äöüäö'],
+            'too long' => ['abcdef', null],
+            'empty' => ['  ', null],
+            'invalid UTF-8' => ["\xff", null],
+            'array' => [['a'], null],
+        ];
     }
 }

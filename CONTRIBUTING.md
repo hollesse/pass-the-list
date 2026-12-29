@@ -24,7 +24,7 @@ tests/servers.sh apache
 tests/servers.sh nginx
 ```
 
-To try it out, copy `app/config.sample.php` to `app/config.php`, set a password and run:
+To try it out, run this and open <http://localhost:8080>. The setup code is in `app/data/setup-code.php`.
 
 ```sh
 php -S localhost:8080 -t app

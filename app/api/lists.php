@@ -7,11 +7,12 @@ require __DIR__ . '/../src/app.php';
 
 const MAX_BODY = 262144;
 
-$status = signIn();
-if ($status === 503) {
-    problem(503, 'Not configured yet', 'config.php needs a user and a password with at least 12 characters.');
-} elseif ($status === 401) {
-    problem(401, 'Authentication required');
+if (!isSafeConnection()) {
+    problem(403, 'HTTPS required', 'If a proxy handles HTTPS, set baseUrl in config.php.');
+}
+if (!hasValidToken()) {
+    header('WWW-Authenticate: Bearer realm="Bring Import"');
+    problem(401, 'Valid token required', 'Create a token on the admin page and send it as "Authorization: Bearer TOKEN".');
 }
 
 $base = baseUrl(config('baseUrl'), $_SERVER, 1);

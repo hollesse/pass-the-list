@@ -58,7 +58,7 @@
   <div class="split top">
     <div><p class="label">Send the list</p>
 <pre tabindex="0"><code>POST /api/lists.php
-Authorization: Basic …
+Authorization: Bearer …
 Content-Type: application/json
 
 {
@@ -87,9 +87,9 @@ Content-Type: application/json
   <div class="features">
     <div><h3>Runs on simple web hosting</h3><p>All you need is PHP with Apache or Nginx. No Docker, no database server and no build step.</p></div>
     <div><h3>No Bring! password needed</h3><p>The link uses the recipe import that Bring! offers for websites. You never enter your account.</p></div>
-    <div><h3>Protected API</h3><p>Creating and deleting lists requires Basic Auth. Only the pages of the lists are public.</p></div>
+    <div><h3>A token for every app</h3><p>Create API tokens with or without an expiry date and revoke each one on its own. Only the pages of the lists are public.</p></div>
     <div><h3>Readable pages</h3><p>Every list has a clear page for people too, with a button for Bring!.</p></div>
-    <div><h3>Admin page</h3><p>See all current lists at a glance. View them, open them in Bring! or delete them.</p></div>
+    <div><h3>Admin page</h3><p>See all lists and tokens at a glance. If you do not need the page, you can switch it off.</p></div>
     <div><h3>Lists expire</h3><p>A list expires after 24 hours. You can choose up to 7 days per list.</p></div>
     <div><h3>Duplicates are merged</h3><p>If an ingredient appears more than once, equal units are added up.</p></div>
     <div><h3>Documented API</h3><p>An <a href="https://github.com/hollesse/bring-import/blob/main/openapi.yaml">OpenAPI file</a> is included, so you can connect Bring Import from any programming language.</p></div>
@@ -103,10 +103,10 @@ Content-Type: application/json
       <p>You need public web hosting with HTTPS and PHP 8.1 or newer.</p>
       <ol class="steps">
         <li>Download the <a href="https://github.com/hollesse/bring-import/releases/latest">latest release</a>.</li>
-        <li>Copy <code>config.sample.php</code> to <code>config.php</code> and set a user and a password.</li>
         <li>Upload the files to your web hosting, including the hidden file <code>.htaccess</code>.</li>
         <li>Make sure PHP can write to the <code>data</code> folder.</li>
-        <li>Open the folder in your browser and sign in to the admin page. You are ready to send your first list.</li>
+        <li>Open the folder in your browser and create your admin account. The setup code is in the file <code>data/setup-code.php</code>.</li>
+        <li>Create an API token for your app. You are ready to send your first list.</li>
       </ol>
     </div>
     <div class="stack">
@@ -132,6 +132,7 @@ location ~ \.php$ {
     <ul class="list">
         <li>Lists are stored as small files in the <code>data</code> folder on your own web hosting. Expired files are deleted the next time you open the admin page or create a list.</li>
         <li>Anyone who knows the address of a list can read it until it expires. The addresses are random and hard to guess.</li>
+        <li>Passwords and tokens are only stored as hashes. A token is shown once, right after you create it.</li>
         <li>Units are not converted. Grams and kilograms stay separate.</li>
     </ul>
   </div>

@@ -58,7 +58,7 @@
   <div class="split top">
     <div><p class="label">Liste senden</p>
 <pre tabindex="0"><code>POST /api/lists.php
-Authorization: Basic …
+Authorization: Bearer …
 Content-Type: application/json
 
 {
@@ -87,9 +87,9 @@ Content-Type: application/json
   <div class="features">
     <div><h3>Läuft auf einfachem Webspace</h3><p>PHP mit Apache oder Nginx genügt. Du brauchst weder Docker noch Datenbankserver oder Build.</p></div>
     <div><h3>Kein Bring!-Passwort nötig</h3><p>Der Link nutzt den Rezept-Import, den Bring! für Webseiten anbietet. Dein Konto gibst du nirgends ein.</p></div>
-    <div><h3>Geschützte API</h3><p>Anlegen und Löschen brauchen Basic Auth. Öffentlich sind nur die Seiten der Listen.</p></div>
+    <div><h3>Ein Token pro App</h3><p>Lege API-Tokens mit oder ohne Ablaufdatum an und sperre sie einzeln. Öffentlich sind nur die Seiten der Listen.</p></div>
     <div><h3>Lesbare Seiten</h3><p>Jede Liste hat eine übersichtliche Seite auch für Menschen, mit einem Knopf für Bring!.</p></div>
-    <div><h3>Verwaltung</h3><p>Alle aktuellen Listen auf einen Blick. Du kannst sie ansehen, in Bring! öffnen oder löschen.</p></div>
+    <div><h3>Verwaltung</h3><p>Alle Listen und Tokens auf einen Blick. Brauchst du die Seite nicht, schaltest du sie ab.</p></div>
     <div><h3>Listen laufen ab</h3><p>Nach 24 Stunden läuft eine Liste ab. Pro Liste sind bis zu 7 Tage möglich.</p></div>
     <div><h3>Doppeltes wird zusammengefasst</h3><p>Kommt eine Zutat mehrfach vor, werden gleiche Einheiten addiert.</p></div>
     <div><h3>Beschriebene API</h3><p>Eine <a href="https://github.com/hollesse/bring-import/blob/main/openapi.yaml">OpenAPI-Datei</a> liegt bei. Damit bindest du Bring Import in jeder Programmiersprache an.</p></div>
@@ -103,10 +103,10 @@ Content-Type: application/json
       <p>Du brauchst einen öffentlichen Webspace mit HTTPS und PHP ab 8.1.</p>
       <ol class="steps">
         <li>Lade die <a href="https://github.com/hollesse/bring-import/releases/latest">neueste Version</a> herunter.</li>
-        <li>Kopiere <code>config.sample.php</code> als <code>config.php</code> und trage Benutzer und Passwort ein.</li>
         <li>Lade die Dateien auf deinen Webspace, auch die versteckte Datei <code>.htaccess</code>.</li>
         <li>Prüfe, dass PHP in den Ordner <code>data</code> schreiben darf.</li>
-        <li>Öffne den Ordner im Browser und melde dich in der Verwaltung an. Jetzt kannst du deine erste Liste senden.</li>
+        <li>Öffne den Ordner im Browser und lege dein Admin-Konto an. Der Einrichtungscode steht in der Datei <code>data/setup-code.php</code>.</li>
+        <li>Lege einen API-Token für deine App an. Jetzt kannst du deine erste Liste senden.</li>
       </ol>
     </div>
     <div class="stack">
@@ -132,6 +132,7 @@ location ~ \.php$ {
     <ul class="list">
         <li>Listen liegen als kleine Dateien im Ordner <code>data</code> auf deinem eigenen Webspace. Abgelaufene Dateien werden gelöscht, sobald du die Verwaltung öffnest oder eine Liste anlegst.</li>
         <li>Wer die Adresse einer Liste kennt, kann sie bis zum Ablauf lesen. Die Adressen sind zufällig und schwer zu erraten.</li>
+        <li>Passwörter und Tokens werden nur als Hash gespeichert. Ein Token wird einmal angezeigt, direkt nach dem Anlegen.</li>
         <li>Einheiten werden nicht umgerechnet. Gramm und Kilogramm bleiben getrennt.</li>
     </ul>
   </div>

@@ -13,12 +13,29 @@ const TEXTS = [
         'gone' => 'This list is no longer available', 'goneText' => 'Lists are only kept for a short time. Please create it again in the app it came from.',
         'made' => 'Made with Bring Import', 'madeText' => 'Bring Import turns any ingredient list into a page like this one, ready for the Bring! shopping app. It is free, open source and runs on your own web hosting.',
         'more' => 'Discover Bring Import',
-        'lists' => 'Your lists', 'admin' => 'Lists', 'delete' => 'Delete', 'cancel' => 'Cancel',
-        'ask' => 'Delete this list?', 'askText' => 'Its page and the link for Bring! will stop working right away.',
-        'empty' => 'No lists right now', 'emptyText' => 'Lists sent to the API appear here until they expire.',
-        'deleted' => 'The list has been deleted.', 'notDeleted' => 'The list could not be deleted. It may have expired.',
-        'signIn' => 'Please sign in', 'signInText' => 'Use the user and the password from config.php.',
-        'setup' => 'Not configured yet', 'setupText' => 'Copy config.sample.php to config.php and set a user and a password with at least 12 characters.',
+        'delete' => 'Delete', 'cancel' => 'Cancel', 'admin' => 'Admin', 'signOut' => 'Sign out',
+        'lists' => 'Lists', 'noLists' => 'No lists right now. Lists sent to the API appear here until they expire.',
+        'askList' => 'Delete this list?', 'askListText' => 'Its page and the link for Bring! will stop working right away.',
+        'tokens' => 'API tokens', 'tokensText' => 'Every app that sends lists needs a token. Create a separate one for each app, so you can revoke it on its own.',
+        'noTokens' => 'No tokens yet.', 'name' => 'Name', 'nameExample' => 'Meal planner', 'valid' => 'Valid for', 'create' => 'Create token',
+        'days30' => '30 days', 'days90' => '90 days', 'days365' => '1 year', 'days0' => 'No expiry',
+        'newToken' => 'Copy the new token now. It will not be shown again.', 'copy' => 'Copy', 'copied' => 'Copied',
+        'validFor' => 'valid for another %s', 'forever' => 'no expiry', 'expired' => 'expired', 'used' => 'last used %s', 'unused' => 'never used',
+        'askToken' => 'Delete this token?', 'askTokenText' => 'The app that uses it can no longer send lists.',
+        'switchOff' => 'Switch off the admin page', 'switchOffText' => 'If you do not need it at the moment, switch it off. Then nobody can sign in, and your apps keep working.',
+        'switchOffButton' => 'Switch off', 'askOff' => 'Switch off the admin page?',
+        'askOffText' => 'To switch it on again, delete the file data/admin-off.php on your web hosting.',
+        'off' => 'The admin page is switched off', 'offText' => 'To switch it on again, delete the file data/admin-off.php on your web hosting.',
+        'listDeleted' => 'The list has been deleted.', 'tokenDeleted' => 'The token has been deleted.',
+        'failed' => 'That did not work', 'failedText' => 'Please open the admin page again and repeat the step.',
+        'setup' => 'Create your admin account', 'setupButton' => 'Create account',
+        'code' => 'Setup code', 'codeText' => 'It is in the file data/setup-code.php on your web hosting. This proves that the installation is yours.',
+        'user' => 'User', 'password' => 'Password', 'passwordText' => 'At least 12 characters, at most 72.',
+        'signIn' => 'Sign in', 'signInButton' => 'Sign in',
+        'wrongCode' => 'The setup code is not correct.', 'badAccount' => 'Please enter a user and a password with 12 to 72 characters.',
+        'wrongLogin' => 'User or password is not correct.', 'tooMany' => 'Too many attempts. Please try again in 15 minutes.',
+        'unsafe' => 'Please use HTTPS', 'unsafeText' => 'Without HTTPS, others could read your password. Open this page with https:// in front. If a proxy handles HTTPS, set baseUrl in config.php.',
+        'readOnly' => 'The data folder is not writable', 'readOnlyText' => 'Allow PHP to write to the folder data, then reload this page.',
     ],
     'de' => [
         'ingredient' => 'Zutat', 'ingredients' => 'Zutaten', 'available' => 'noch %s verfügbar',
@@ -27,12 +44,29 @@ const TEXTS = [
         'gone' => 'Diese Liste gibt es nicht mehr', 'goneText' => 'Listen werden nur kurz aufbewahrt. Bitte lege sie in der App, aus der sie kam, noch einmal an.',
         'made' => 'Erstellt mit Bring Import', 'madeText' => 'Bring Import macht aus jeder Zutatenliste eine Seite wie diese, bereit für die Einkaufs-App Bring!. Kostenlos, Open Source und auf deinem eigenen Webspace.',
         'more' => 'Bring Import kennenlernen',
-        'lists' => 'Deine Listen', 'admin' => 'Listen', 'delete' => 'Löschen', 'cancel' => 'Abbrechen',
-        'ask' => 'Diese Liste löschen?', 'askText' => 'Ihre Seite und der Link für Bring! funktionieren dann sofort nicht mehr.',
-        'empty' => 'Gerade keine Listen', 'emptyText' => 'Listen, die an die API gesendet werden, stehen hier bis zu ihrem Ablauf.',
-        'deleted' => 'Die Liste ist gelöscht.', 'notDeleted' => 'Die Liste konnte nicht gelöscht werden. Vielleicht ist sie abgelaufen.',
-        'signIn' => 'Bitte anmelden', 'signInText' => 'Benutzer und Passwort stehen in config.php.',
-        'setup' => 'Noch nicht eingerichtet', 'setupText' => 'Kopiere config.sample.php als config.php und trage Benutzer und ein Passwort mit mindestens 12 Zeichen ein.',
+        'delete' => 'Löschen', 'cancel' => 'Abbrechen', 'admin' => 'Verwaltung', 'signOut' => 'Abmelden',
+        'lists' => 'Listen', 'noLists' => 'Gerade keine Listen. Listen, die an die API gesendet werden, stehen hier bis zu ihrem Ablauf.',
+        'askList' => 'Diese Liste löschen?', 'askListText' => 'Ihre Seite und der Link für Bring! funktionieren dann sofort nicht mehr.',
+        'tokens' => 'API-Tokens', 'tokensText' => 'Jede App, die Listen sendet, braucht einen Token. Lege pro App einen eigenen an, dann kannst du ihn einzeln sperren.',
+        'noTokens' => 'Noch keine Tokens.', 'name' => 'Name', 'nameExample' => 'Essensplaner', 'valid' => 'Gültig', 'create' => 'Token anlegen',
+        'days30' => '30 Tage', 'days90' => '90 Tage', 'days365' => '1 Jahr', 'days0' => 'Unbegrenzt',
+        'newToken' => 'Kopiere den neuen Token jetzt. Er wird nicht noch einmal angezeigt.', 'copy' => 'Kopieren', 'copied' => 'Kopiert',
+        'validFor' => 'noch %s gültig', 'forever' => 'unbegrenzt gültig', 'expired' => 'abgelaufen', 'used' => 'zuletzt benutzt am %s', 'unused' => 'noch nie benutzt',
+        'askToken' => 'Diesen Token löschen?', 'askTokenText' => 'Die App, die ihn benutzt, kann dann keine Listen mehr senden.',
+        'switchOff' => 'Verwaltung abschalten', 'switchOffText' => 'Brauchst du sie gerade nicht, schalte sie ab. Dann kann sich niemand anmelden, und deine Apps funktionieren weiter.',
+        'switchOffButton' => 'Abschalten', 'askOff' => 'Verwaltung abschalten?',
+        'askOffText' => 'Zum Einschalten löschst du auf deinem Webspace die Datei data/admin-off.php.',
+        'off' => 'Die Verwaltung ist abgeschaltet', 'offText' => 'Zum Einschalten löschst du auf deinem Webspace die Datei data/admin-off.php.',
+        'listDeleted' => 'Die Liste ist gelöscht.', 'tokenDeleted' => 'Der Token ist gelöscht.',
+        'failed' => 'Das hat nicht geklappt', 'failedText' => 'Bitte öffne die Verwaltung neu und wiederhole den Schritt.',
+        'setup' => 'Admin-Konto anlegen', 'setupButton' => 'Konto anlegen',
+        'code' => 'Einrichtungscode', 'codeText' => 'Er steht auf deinem Webspace in der Datei data/setup-code.php. So ist sicher, dass die Installation dir gehört.',
+        'user' => 'Benutzer', 'password' => 'Passwort', 'passwordText' => 'Mindestens 12 Zeichen, höchstens 72.',
+        'signIn' => 'Anmelden', 'signInButton' => 'Anmelden',
+        'wrongCode' => 'Der Einrichtungscode stimmt nicht.', 'badAccount' => 'Bitte gib einen Benutzer und ein Passwort mit 12 bis 72 Zeichen ein.',
+        'wrongLogin' => 'Benutzer oder Passwort stimmt nicht.', 'tooMany' => 'Zu viele Versuche. Bitte versuche es in 15 Minuten noch einmal.',
+        'unsafe' => 'Bitte HTTPS benutzen', 'unsafeText' => 'Ohne HTTPS könnten andere dein Passwort mitlesen. Öffne diese Seite mit https:// am Anfang. Kümmert sich ein Proxy um HTTPS, trage baseUrl in config.php ein.',
+        'readOnly' => 'Der Ordner data ist nicht beschreibbar', 'readOnlyText' => 'Erlaube PHP, in den Ordner data zu schreiben, und lade diese Seite neu.',
     ],
 ];
 
@@ -46,6 +80,12 @@ function language(): string
 function text(string $key): string
 {
     return TEXTS[language()][$key];
+}
+
+/** All texts in the current language, ready for HTML. */
+function texts(): array
+{
+    return array_map(h(...), TEXTS[language()]);
 }
 
 function h(string $s): string
@@ -65,6 +105,21 @@ function summary(array $list): string
 {
     return ingredientCount($list) . ', '
         . sprintf(text('available'), remainingTime($list['expires'] - time(), language()));
+}
+
+/** "valid for another 29 days, last used 29 Dec 2026" */
+function tokenSummary(array $token): string
+{
+    $rest = $token['expires'] === null ? null : $token['expires'] - time();
+    $valid = match (true) {
+        $rest === null => text('forever'),
+        $rest <= 0 => text('expired'),
+        default => sprintf(text('validFor'), remainingTime($rest, language())),
+    };
+    $used = $token['used'] === null
+        ? text('unused')
+        : sprintf(text('used'), date(language() === 'de' ? 'j.n.Y' : 'j M Y', $token['used']));
+    return "$valid, $used";
 }
 
 /** Sends a whole page. $root leads from the page to the application folder, $head and $body are HTML. */

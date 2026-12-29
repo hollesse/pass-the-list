@@ -6,39 +6,71 @@ use PHPUnit\Framework\TestCase;
 
 final class AuthorizationTest extends TestCase
 {
-    #[DataProvider('accepted')]
-    public function testAcceptsTheConfiguredUser(array $server): void
+    #[DataProvider('headers')]
+    public function testReadsTheToken(array $server, ?string $expected): void
     {
-        self::assertTrue(isAuthorized('shop', 'pass:wörd', $server));
+        self::assertSame($expected, bearerToken($server));
     }
 
-    public static function accepted(): array
+    public static function headers(): array
     {
-        $basic = 'Basic ' . base64_encode('shop:pass:wörd');
         return [
-            'header' => [['HTTP_AUTHORIZATION' => $basic]],
-            'header after a redirect' => [['REDIRECT_HTTP_AUTHORIZATION' => $basic]],
-            'scheme in lower case' => [['HTTP_AUTHORIZATION' => 'basic ' . base64_encode('shop:pass:wörd')]],
-            'variables set by PHP' => [['PHP_AUTH_USER' => 'shop', 'PHP_AUTH_PW' => 'pass:wörd']],
+            'header' => [['HTTP_AUTHORIZATION' => 'Bearer bi_123'], 'bi_123'],
+            'header after a redirect' => [['REDIRECT_HTTP_AUTHORIZATION' => 'Bearer bi_123'], 'bi_123'],
+            'scheme in lower case' => [['HTTP_AUTHORIZATION' => 'bearer bi_123'], 'bi_123'],
+            'nothing' => [[], null],
+            'empty header' => [['HTTP_AUTHORIZATION' => ''], null],
+            'no token' => [['HTTP_AUTHORIZATION' => 'Bearer '], null],
+            'two tokens' => [['HTTP_AUTHORIZATION' => 'Bearer a b'], null],
+            'other scheme' => [['HTTP_AUTHORIZATION' => 'Basic bi_123'], null],
         ];
     }
 
-    #[DataProvider('rejected')]
-    public function testRejectsEverythingElse(array $server): void
+    #[DataProvider('addresses')]
+    public function testCountsAttemptsPerNetwork(string $address, string $expected): void
     {
-        self::assertFalse(isAuthorized('shop', 'pass:wörd', $server));
+        self::assertSame($expected, network($address));
     }
 
-    public static function rejected(): array
+    public static function addresses(): array
     {
         return [
-            'nothing' => [[]],
-            'empty header' => [['HTTP_AUTHORIZATION' => '']],
-            'wrong password' => [['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('shop:pass')]],
-            'wrong user' => [['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('other:pass:wörd')]],
-            'other case' => [['HTTP_AUTHORIZATION' => 'Basic ' . base64_encode('SHOP:pass:wörd')]],
-            'not base64' => [['HTTP_AUTHORIZATION' => 'Basic ***']],
-            'other scheme' => [['HTTP_AUTHORIZATION' => 'Bearer ' . base64_encode('shop:pass:wörd')]],
+            'IPv4' => ['192.0.2.7', '192.0.2.7'],
+            'IPv6' => ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2::/64'],
+            'same IPv6 network' => ['2001:db8:1:2::9', '2001:db8:1:2::/64'],
+            'IPv4 inside IPv6' => ['::ffff:192.0.2.7', '::ffff:192.0.2.7'],
+            'unknown' => ['', ''],
+        ];
+    }
+
+    #[DataProvider('proxies')]
+    public function testFindsTheAddressOfTheVisitor(string $header, array $server, string $expected): void
+    {
+        self::assertSame($expected, clientAddress($server + ['REMOTE_ADDR' => '10.0.0.1'], $header));
+    }
+
+    public static function proxies(): array
+    {
+        return [
+            'header is not trusted by default' => ['', ['HTTP_X_FORWARDED_FOR' => '192.0.2.7'], '10.0.0.1'],
+            'trusted header' => ['X-Real-IP', ['HTTP_X_REAL_IP' => '192.0.2.7'], '192.0.2.7'],
+            'forged first entry' => ['X-Forwarded-For', ['HTTP_X_FORWARDED_FOR' => '1.1.1.1, 192.0.2.7'], '192.0.2.7'],
+            'missing header' => ['X-Real-IP', [], '10.0.0.1'],
+            'no address' => ['X-Real-IP', ['HTTP_X_REAL_IP' => 'x'], '10.0.0.1'],
+        ];
+    }
+
+    #[DataProvider('hosts')]
+    public function testKnowsTheOwnComputer(string $host, bool $expected): void
+    {
+        self::assertSame($expected, isLocal($host));
+    }
+
+    public static function hosts(): array
+    {
+        return [
+            ['localhost', true], ['localhost:8080', true], ['127.0.0.1:80', true], ['[::1]:8080', true],
+            ['', false], ['example.org', false], ['localhost.example.org', false], ["localhost\n", false],
         ];
     }
 }

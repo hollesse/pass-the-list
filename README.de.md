@@ -9,25 +9,25 @@ kleine API und bekommst einen Link, der sie in Bring! öffnet.
 
 - Läuft auf einfachem Webspace mit PHP, mit Apache oder Nginx und ohne Datenbankserver
 - Kein Konto und kein Passwort von Bring! nötig
-- Das Anlegen ist mit Basic Auth geschützt
+- Jede App bekommt einen eigenen API-Token, mit oder ohne Ablaufdatum
 - Listen laufen von selbst ab, normalerweise nach 24 Stunden
 - Doppelte Zutaten werden zusammengefasst
-- Jede Liste hat eine lesbare Seite, eine Verwaltung zeigt alle auf einen Blick
+- Jede Liste hat eine lesbare Seite, eine Verwaltung zeigt alle auf einen Blick und lässt sich abschalten
 
 ## Installation
 
 Du brauchst einen öffentlichen Webspace mit HTTPS und PHP ab 8.1.
 
 1. Die [neueste Version](https://github.com/hollesse/bring-import/releases/latest) herunterladen und entpacken.
-2. `config.sample.php` als `config.php` kopieren, Benutzer und ein Passwort mit mindestens 12 Zeichen eintragen.
-3. Alles auf den Webspace laden, auch die Dateien `.htaccess`.
-4. Prüfen, dass PHP in den Ordner `data` schreiben darf.
-
-5. `https://example.org/bring-import/admin/` öffnen und anmelden. Erscheint eine leere Übersicht, läuft alles.
+2. Alles auf den Webspace laden, auch die Dateien `.htaccess`.
+3. Prüfen, dass PHP in den Ordner `data` schreiben darf.
+4. `https://example.org/bring-import/admin/` öffnen und das Admin-Konto anlegen. Der Einrichtungscode steht auf dem
+   Webspace in der Datei `data/setup-code.php`. So ist sicher, dass die Installation dir gehört.
+5. Einen API-Token für deine App anlegen und kopieren. Er wird nur einmal angezeigt.
 
 ### Apache
 
-Mehr ist nicht nötig. Klappt die Anmeldung trotz richtigem Passwort nicht, fehlt vermutlich die versteckte
+Mehr ist nicht nötig. Antwortet die API trotz richtigem Token mit 401, fehlt vermutlich die versteckte
 Datei `.htaccess`.
 
 ### Nginx
@@ -49,10 +49,17 @@ location ~ \.php$ {
 Beide Varianten werden automatisch getestet. Adressen müssen nicht umgeschrieben werden. Bei anderen Servern
 bitte darauf achten, dass sie PHP-Dateien ausführen und nie als Text ausliefern.
 
+### Hinter einem Proxy
+
+`config.sample.php` als `config.php` kopieren. `ipHeader` eintragen, damit die Bremse für Anmeldeversuche jeden Besucher
+einzeln zählt. Verlangt die Verwaltung HTTPS, obwohl sich der Proxy darum kümmert, auch `baseUrl` eintragen. Dann muss
+der Proxy alle Besucher auf HTTPS umleiten.
+
 ## Benutzen
 
 ```sh
-curl -u bring-import:PASSWORT https://example.org/bring-import/api/lists.php \
+curl https://example.org/bring-import/api/lists.php \
+  -H 'Authorization: Bearer TOKEN' \
   -H 'Content-Type: application/json' \
   -d '{
     "title": "Einkaufsliste",
@@ -81,14 +88,24 @@ Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) 
 
 - **`lists/?id=…`** ist die öffentliche Seite einer Liste. Bring! liest sie, und Menschen sehen eine lesbare
   Liste mit einem Knopf für Bring!.
-- **`admin/`** zeigt alle aktuellen Listen. Dort kannst du sie ansehen, öffnen und löschen. Es gelten Benutzer
-  und Passwort der API.
+- **`admin/`** zeigt alle aktuellen Listen und API-Tokens. Dort kannst du Listen ansehen und löschen, Tokens anlegen
+  und sperren.
 
 Beide Seiten erscheinen je nach Browser auf Deutsch oder Englisch.
 
+## Sicherheit
+
+- Passwörter und Tokens werden nur als Hash gespeichert. Nach fünf Fehlversuchen ist die Anmeldung für diesen
+  Anschluss 15 Minuten gesperrt.
+- Jeder gültige Token darf alle Listen anlegen, auflisten und löschen. Gib ihn nur Apps, denen du vertraust.
+- **Verwaltung abschalten**, wenn du sie nicht brauchst: Dann kann sich niemand anmelden, und deine Apps funktionieren
+  weiter. Zum Einschalten löschst du auf dem Webspace `data/admin-off.php`. Über das Web geht das nicht.
+- **Passwort vergessen?** Lösche auf dem Webspace `data/account.php` und öffne die Verwaltung. Dann kannst du ein neues
+  Konto anlegen. Tokens und Listen bleiben erhalten.
+
 ## Wo liegen die Daten?
 
-Jede Liste ist eine kleine Datei im Ordner `data` auf deinem Webspace. Ein direkter Aufruf der Datei zeigt
+Jede Liste und jeder Token ist eine kleine Datei im Ordner `data` auf deinem Webspace. Ein direkter Aufruf der Datei zeigt
 nichts. Nach dem Ablauf ist eine Liste nicht mehr abrufbar. Ihre Datei wird gelöscht, sobald jemand die
 Liste oder die Verwaltung öffnet oder die nächste Liste angelegt wird.
 

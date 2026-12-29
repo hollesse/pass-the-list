@@ -7,7 +7,8 @@ info:
     Send ingredients with amounts and get back a link that opens the list in Bring!.
 
     The page of a list is public, because the Bring! server has to read it.
-    It expires after the chosen time. The API requires Basic Auth.
+    It expires after the chosen time. The API requires a token,
+    which you create on the admin page.
   license:
     name: MIT
     identifier: MIT
@@ -19,7 +20,7 @@ servers:
       folder:
         default: bring-import
 security:
-  - basicAuth: []
+  - token: []
 tags:
   - name: Lists
     description: Create, view and delete lists
@@ -43,7 +44,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/List'
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '503': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/HttpsRequired' }
     post:
       tags: [Lists]
       operationId: createList
@@ -95,6 +96,7 @@ paths:
                 expiresAt: '2027-01-05T18:00:00Z'
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/HttpsRequired' }
         '413': { $ref: '#/components/responses/Problem' }
         '415': { $ref: '#/components/responses/Problem' }
         '422':
@@ -110,7 +112,6 @@ paths:
                   - pointer: /items/0/amount
                     message: Must be a number from 0.001 to 1000000
         '500': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/Problem' }
     delete:
       tags: [Lists]
       operationId: deleteList
@@ -121,8 +122,8 @@ paths:
         '204':
           description: List has been deleted
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/HttpsRequired' }
         '404': { $ref: '#/components/responses/Problem' }
-        '503': { $ref: '#/components/responses/Problem' }
   /lists/:
     get:
       tags: [Lists]
@@ -147,9 +148,10 @@ paths:
               schema: { type: string }
 components:
   securitySchemes:
-    basicAuth:
+    token:
       type: http
-      scheme: basic
+      scheme: bearer
+      description: Create it on the admin page. It may have an expiry date.
   parameters:
     Id:
       name: id
@@ -163,8 +165,14 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    HttpsRequired:
+      description: The request was not sent over HTTPS
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     Unauthorized:
-      description: Credentials are missing or wrong
+      description: The token is missing, wrong or expired
       headers:
         WWW-Authenticate:
           schema: { type: string }

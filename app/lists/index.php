@@ -16,7 +16,7 @@ $summary = h(summary($list));
 $bringUrl = h(describeList($list, baseUrl(config('baseUrl'), $_SERVER, 1))['bringUrl']);
 $projectUrl = PROJECT_URL . (language() === 'de' ? 'de/' : '');
 $brand = brand('../');
-$t = array_map(h(...), TEXTS[language()]);
+$t = texts();
 $rows = implode("\n", array_map(function (array $item): string {
     $note = $item['note'] === '' ? '' : ' <span class="note">' . h($item['note']) . '</span>';
     return '<li><span>' . h($item['name']) . $note . '</span><b>' . h($item['amount']) . '</b></li>';
