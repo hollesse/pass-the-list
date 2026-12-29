@@ -6,46 +6,63 @@ use PHPUnit\Framework\TestCase;
 
 final class AddressTest extends TestCase
 {
-    #[DataProvider('prefixes')]
-    public function testFindsThePathInFrontOfTheRoutes(string $uri, string $script, string $expected): void
-    {
-        self::assertSame($expected, prefix($uri, $script));
-    }
-
-    public static function prefixes(): array
-    {
-        return [
-            'in the web root' => ['/api/lists', '/index.php', ''],
-            'in a folder' => ['/shop/api/lists', '/shop/index.php', '/shop'],
-            'without URL rewriting' => ['/shop/index.php/api/lists', '/shop/index.php', '/shop/index.php'],
-            'index.php only' => ['/index.php', '/index.php', '/index.php'],
-            'similar name' => ['/index.phpx', '/index.php', ''],
-        ];
-    }
-
     #[DataProvider('addresses')]
-    public function testBuildsThePublicAddress(string $configured, array $server, string $prefix, string $expected): void
+    public function testBuildsThePublicAddress(string $configured, array $server, int $depth, string $expected): void
     {
-        self::assertSame($expected, baseUrl($configured, $server, $prefix));
+        self::assertSame($expected, baseUrl($configured, $server, $depth));
     }
 
     public static function addresses(): array
     {
+        $server = ['HTTP_HOST' => 'example.org', 'SCRIPT_NAME' => '/shop/api/lists/index.php'];
         return [
-            'http' => ['', ['HTTP_HOST' => 'example.org'], '/shop', 'http://example.org/shop'],
-            'https' => ['', ['HTTP_HOST' => 'example.org', 'HTTPS' => 'on'], '', 'https://example.org'],
-            'https switched off' => ['', ['HTTP_HOST' => 'example.org', 'HTTPS' => 'off'], '', 'http://example.org'],
-            'with port' => ['', ['HTTP_HOST' => 'localhost:8080'], '', 'http://localhost:8080'],
-            'configured' => ['https://example.org/shop/', ['HTTP_HOST' => 'internal'], '/app', 'https://example.org/shop'],
-            'configured, without URL rewriting' => ['https://example.org/shop', ['HTTP_HOST' => 'internal'], '/app/index.php', 'https://example.org/shop/index.php'],
+            'in a folder' => ['', $server, 2, 'http://example.org/shop'],
+            'in the web root' => ['', ['HTTP_HOST' => 'example.org', 'SCRIPT_NAME' => '/lists/index.php'], 1, 'http://example.org'],
+            'https' => ['', $server + ['HTTPS' => 'on'], 2, 'https://example.org/shop'],
+            'https switched off' => ['', $server + ['HTTPS' => 'off'], 2, 'http://example.org/shop'],
+            'with port' => ['', ['HTTP_HOST' => 'localhost:8080'] + $server, 2, 'http://localhost:8080/shop'],
+            'configured' => ['https://example.com/import/', $server, 2, 'https://example.com/import'],
         ];
+    }
+
+    #[DataProvider('ids')]
+    public function testRecognisesListIds(mixed $id, bool $expected): void
+    {
+        self::assertSame($expected, isListId($id));
+    }
+
+    public static function ids(): array
+    {
+        return [
+            'valid' => [str_repeat('a1', 16), true],
+            'too short' => ['a1', false],
+            'upper case' => [str_repeat('A1', 16), false],
+            'line break at the end' => [str_repeat('a1', 16) . "\n", false],
+            'path' => ['../config', false],
+            'array' => [['a'], false],
+            'missing' => [null, false],
+        ];
+    }
+
+    public function testDescribesAList(): void
+    {
+        $id = str_repeat('a1', 16);
+
+        self::assertSame([
+            'id' => $id,
+            'title' => 'Groceries',
+            'url' => "https://example.org/lists/?id=$id",
+            'bringUrl' => bringUrl("https://example.org/lists/?id=$id"),
+            'createdAt' => '1970-01-01T00:00:00Z',
+            'expiresAt' => '1970-01-02T00:00:00Z',
+        ], describeList(['id' => $id, 'title' => 'Groceries', 'items' => [], 'created' => 0, 'expires' => 86400], 'https://example.org'));
     }
 
     public function testBuildsTheBringLink(): void
     {
         self::assertSame(
-            'https://api.getbring.com/rest/bringrecipes/deeplink?url=https%3A%2F%2Fexample.org%2Flists%2Fabc&source=web&baseQuantity=1&requestedQuantity=1',
-            bringUrl('https://example.org/lists/abc'),
+            'https://api.getbring.com/rest/bringrecipes/deeplink?url=https%3A%2F%2Fexample.org%2Flists%2F%3Fid%3Dabc&source=web&baseQuantity=1&requestedQuantity=1',
+            bringUrl('https://example.org/lists/?id=abc'),
         );
     }
 }

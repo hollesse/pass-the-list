@@ -1,0 +1,5 @@
+extends:
+  - recommended
+rules:
+  # The paths are real folders on the web server, so they end with a slash.
+  no-path-trailing-slash: off

@@ -76,10 +76,11 @@ function validate(mixed $body): array
 }
 
 /**
- * Builds the ingredient lines the way Bring! reads them: "500 g Carrots (fresh)".
- * Equal names become one line: equal units are added up, other units are appended as a note.
+ * Merges items with equal names: equal units are added up, other units go in front of the notes.
+ *
+ * @return list<array{name: string, amount: string, note: string}>
  */
-function ingredients(array $items): array
+function mergeItems(array $items): array
 {
     $merged = [];
     foreach ($items as $item) {
@@ -93,18 +94,24 @@ function ingredients(array $items): array
             $merged[$key]['notes'][] = $item['note'];
         }
     }
-    $lines = [];
+    $result = [];
     foreach ($merged as $m) {
         $amounts = [];
         foreach ($m['amounts'] as $unit => $amount) {
             $number = rtrim(rtrim(number_format($amount, 3, '.', ''), '0'), '.');
             $amounts[] = trim("$number $unit");
         }
-        $first = array_shift($amounts);
-        $extra = array_merge(array_map(fn ($a) => "+ $a", $amounts), $m['notes']);
-        $lines[] = trim("$first {$m['name']}") . ($extra ? ' (' . implode(', ', $extra) . ')' : '');
+        $first = (string) array_shift($amounts);
+        $notes = array_merge(array_map(fn ($a) => "+ $a", $amounts), $m['notes']);
+        $result[] = ['name' => $m['name'], 'amount' => $first, 'note' => implode(', ', $notes)];
     }
-    return $lines;
+    return $result;
+}
+
+/** One ingredient the way Bring! reads it: "500 g Carrots (fresh)". */
+function ingredientLine(array $item): string
+{
+    return trim("{$item['amount']} {$item['name']}") . ($item['note'] === '' ? '' : " ({$item['note']})");
 }
 
 /** Lower case, even without the mbstring extension. */
@@ -132,24 +139,75 @@ function bringUrl(string $url): string
     ], '', '&');
 }
 
-/** Path in front of the routes: the application folder, plus /index.php without URL rewriting. */
-function prefix(string $uri, string $script): string
+/** Path of the application folder, for a script that lies $depth folders below it. */
+function rootPath(string $script, int $depth): string
 {
-    if ($uri === $script || str_starts_with($uri, $script . '/')) {
-        return $script;
-    }
-    return rtrim(str_replace('\\', '/', dirname($script)), '/');
+    return rtrim(str_replace('\\', '/', dirname($script, $depth + 1)), '/');
 }
 
 /** Public address of the application, taken from the configuration or else from the request. */
-function baseUrl(string $configured, array $server, string $prefix): string
+function baseUrl(string $configured, array $server, int $depth): string
 {
-    $configured = rtrim($configured, '/');
     if ($configured !== '') {
-        return $configured . (str_ends_with($prefix, '/index.php') ? '/index.php' : '');
+        return rtrim($configured, '/');
     }
     $https = !in_array(strtolower($server['HTTPS'] ?? ''), ['', 'off'], true);
-    return ($https ? 'https' : 'http') . '://' . $server['HTTP_HOST'] . $prefix;
+    return ($https ? 'https' : 'http') . '://' . $server['HTTP_HOST'] . rootPath($server['SCRIPT_NAME'], $depth);
+}
+
+function isListId(mixed $id): bool
+{
+    return is_string($id) && preg_match('/^[a-f0-9]{32}$/D', $id) === 1;
+}
+
+/** What the API and the admin page say about a stored list. */
+function describeList(array $list, string $base): array
+{
+    $url = $base . '/lists/?id=' . $list['id'];
+    return [
+        'id' => $list['id'],
+        'title' => $list['title'],
+        'url' => $url,
+        'bringUrl' => bringUrl($url),
+        'createdAt' => gmdate('Y-m-d\TH:i:s\Z', $list['created']),
+        'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', $list['expires']),
+    ];
+}
+
+/** The language the browser prefers: "de" or "en". */
+function preferredLanguage(string $accept): string
+{
+    $best = ['en', 0.0];
+    foreach (explode(',', strtolower($accept)) as $part) {
+        if (preg_match('/^\s*(en|de)(?:-[a-z0-9-]+)?\s*(?:;\s*q=([0-9.]+))?\s*$/', $part, $m)) {
+            $quality = (float) ($m[2] ?? 1);
+            if ($quality > $best[1]) {
+                $best = [$m[1], $quality];
+            }
+        }
+    }
+    return $best[0];
+}
+
+/** Remaining time in words, for example "23 hours". Relative times need no time zone. */
+function remainingTime(int $seconds, string $language): string
+{
+    [$count, $unit] = match (true) {
+        $seconds >= 172800 => [intdiv($seconds, 86400), 0],
+        $seconds >= 3600 => [intdiv($seconds, 3600), 1],
+        default => [max(1, intdiv($seconds, 60)), 2],
+    };
+    $words = [
+        'en' => [['day', 'days'], ['hour', 'hours'], ['minute', 'minutes']],
+        'de' => [['Tag', 'Tage'], ['Stunde', 'Stunden'], ['Minute', 'Minuten']],
+    ];
+    return $count . ' ' . $words[$language][$unit][$count === 1 ? 0 : 1];
+}
+
+/** Protects the forms of the admin page: other websites cannot know this value. */
+function formToken(string $user, string $password): string
+{
+    return hash_hmac('sha256', "form:$user", $password);
 }
 
 /** Checks Basic Auth. Depending on the server, PHP receives the credentials in different variables. */

@@ -12,6 +12,7 @@ kleine API und bekommst einen Link, der sie in Bring! öffnet.
 - Das Anlegen ist mit Basic Auth geschützt
 - Listen laufen von selbst ab, normalerweise nach 24 Stunden
 - Doppelte Zutaten werden zusammengefasst
+- Jede Liste hat eine lesbare Seite, eine Verwaltung zeigt alle auf einen Blick
 
 ## Installation
 
@@ -22,33 +23,36 @@ Du brauchst einen öffentlichen Webspace mit HTTPS und PHP ab 8.1.
 3. Alles auf den Webspace laden, auch die Dateien `.htaccess`.
 4. Prüfen, dass PHP in den Ordner `data` schreiben darf.
 
+5. `https://example.org/bring-import/admin/` öffnen und anmelden. Erscheint eine leere Übersicht, läuft alles.
+
 ### Apache
 
-Mehr ist nicht nötig, die mitgelieferten Dateien `.htaccess` reichen aus. Viele einfache Webspaces nutzen
-Apache oder einen kompatiblen Server.
+Mehr ist nicht nötig. Klappt die Anmeldung trotz richtigem Passwort nicht, fehlt vermutlich die versteckte
+Datei `.htaccess`.
 
 ### Nginx
 
-Nginx ignoriert `.htaccess`. Diese Regel gehört in den Server-Block, Ordner und PHP-Socket bitte anpassen:
+Führt deine Seite schon PHP aus, ist nichts weiter nötig. Sonst gehört das in den Server-Block, den PHP-Socket
+bitte anpassen:
 
 ```nginx
-location ^~ /bring-import/ {
-    rewrite ^ /bring-import/index.php break;
+index index.php;
+
+location ~ \.php$ {
+    try_files $uri =404;
     include fastcgi_params;
     fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
     fastcgi_pass unix:/run/php/php-fpm.sock;
 }
 ```
 
-Die Regel schickt jede Anfrage an die Anwendung. Andere Dateien im Ordner werden so nie direkt ausgeliefert.
-
-Beide Varianten werden automatisch getestet. Bei anderen Servern bitte darauf achten, dass sie PHP-Dateien
-ausführen und nie als Text ausliefern.
+Beide Varianten werden automatisch getestet. Adressen müssen nicht umgeschrieben werden. Bei anderen Servern
+bitte darauf achten, dass sie PHP-Dateien ausführen und nie als Text ausliefern.
 
 ## Benutzen
 
 ```sh
-curl -u bring-import:PASSWORT https://example.org/bring-import/api/lists \
+curl -u bring-import:PASSWORT https://example.org/bring-import/api/lists/ \
   -H 'Content-Type: application/json' \
   -d '{
     "title": "Einkaufsliste",
@@ -71,16 +75,25 @@ Die Antwort enthält `bringUrl`. Diesen Link auf dem Handy öffnen.
 | `items[].note` | nein | Zusatz |
 | `expiresInHours` | nein | 1 bis 168, Standard 24 |
 
-Grenzen, Fehler und das Löschen einer Liste beschreibt [openapi.yaml](openapi.yaml) (auf Englisch).
+Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) (auf Englisch).
 
-Antwortet der Server mit 404, werden die Adressen vermutlich nicht umgeschrieben. Auf vielen Servern hilft es,
-`/index.php` vor den Pfad zu setzen: `https://example.org/bring-import/index.php/api/lists`.
+Der Schrägstrich am Ende der Adresse ist wichtig. Ohne ihn leiten viele Server die Anfrage um, und die Liste
+geht verloren.
+
+## Die Seiten
+
+- **`lists/?id=…`** ist die öffentliche Seite einer Liste. Bring! liest sie, und Menschen sehen eine lesbare
+  Liste mit einem Knopf für Bring!.
+- **`admin/`** zeigt alle aktuellen Listen. Dort kannst du sie ansehen, öffnen und löschen. Es gelten Benutzer
+  und Passwort der API.
+
+Beide Seiten erscheinen je nach Browser auf Deutsch oder Englisch.
 
 ## Wo liegen die Daten?
 
 Jede Liste ist eine kleine Datei im Ordner `data` auf deinem Webspace. Ein direkter Aufruf der Datei zeigt
 nichts. Nach dem Ablauf ist eine Liste nicht mehr abrufbar. Ihre Datei wird gelöscht, sobald jemand die
-Liste noch einmal öffnet oder die nächste angelegt wird.
+Liste oder die Verwaltung öffnet oder die nächste Liste angelegt wird.
 
 Wer die Adresse einer Liste kennt, kann sie bis zum Ablauf lesen. Schreibe deshalb nichts Privates hinein.
 Beim Import liest der Server von Bring! die Seite der Liste.

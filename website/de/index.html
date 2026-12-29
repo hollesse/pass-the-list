@@ -57,7 +57,7 @@
   <h2>Eine Anfrage, ein Link</h2>
   <div class="split top">
     <div><p class="label">Liste senden</p>
-<pre tabindex="0"><code>POST /api/lists
+<pre tabindex="0"><code>POST /api/lists/
 Authorization: Basic …
 Content-Type: application/json
 
@@ -87,10 +87,13 @@ Content-Type: application/json
   <div class="features">
     <div><h3>Läuft auf einfachem Webspace</h3><p>PHP mit Apache oder Nginx genügt. Du brauchst weder Docker noch Datenbankserver oder Build.</p></div>
     <div><h3>Kein Bring!-Passwort nötig</h3><p>Der Link nutzt den Rezept-Import, den Bring! für Webseiten anbietet. Dein Konto gibst du nirgends ein.</p></div>
-    <div><h3>Geschützte API</h3><p>Anlegen und Löschen brauchen Basic Auth. Öffentlich sind nur die fertigen Listen.</p></div>
+    <div><h3>Geschützte API</h3><p>Anlegen und Löschen brauchen Basic Auth. Öffentlich sind nur die Seiten der Listen.</p></div>
+    <div><h3>Lesbare Seiten</h3><p>Jede Liste hat eine übersichtliche Seite auch für Menschen, mit einem Knopf für Bring!.</p></div>
+    <div><h3>Verwaltung</h3><p>Alle aktuellen Listen auf einen Blick. Du kannst sie ansehen, in Bring! öffnen oder löschen.</p></div>
     <div><h3>Listen laufen ab</h3><p>Nach 24 Stunden läuft eine Liste ab. Pro Liste sind bis zu 7 Tage möglich.</p></div>
     <div><h3>Doppeltes wird zusammengefasst</h3><p>Kommt eine Zutat mehrfach vor, werden gleiche Einheiten addiert.</p></div>
-    <div><h3>Beschriebene API</h3><p>Eine <a href="https://github.com/hollesse/bring-import/blob/main/openapi.yaml">OpenAPI-Datei</a> liegt bei. Damit bindest du Bring Import in jeder Sprache an.</p></div>
+    <div><h3>Beschriebene API</h3><p>Eine <a href="https://github.com/hollesse/bring-import/blob/main/openapi.yaml">OpenAPI-Datei</a> liegt bei. Damit bindest du Bring Import in jeder Programmiersprache an.</p></div>
+    <div><h3>Deutsch und Englisch</h3><p>Die Seiten richten sich nach der Sprache des Browsers.</p></div>
   </div>
 </section>
 
@@ -101,18 +104,20 @@ Content-Type: application/json
       <ol class="steps">
         <li>Lade die <a href="https://github.com/hollesse/bring-import/releases/latest">neueste Version</a> herunter.</li>
         <li>Kopiere <code>config.sample.php</code> als <code>config.php</code> und trage Benutzer und Passwort ein.</li>
-        <li>Lade die Dateien auf deinen Webspace, auch die Dateien <code>.htaccess</code>.</li>
+        <li>Lade die Dateien auf deinen Webspace, auch die versteckte Datei <code>.htaccess</code>.</li>
         <li>Prüfe, dass PHP in den Ordner <code>data</code> schreiben darf.</li>
-        <li>Sende deine erste Liste und öffne den Link auf dem Handy.</li>
+        <li>Öffne den Ordner im Browser und melde dich in der Verwaltung an. Jetzt kannst du deine erste Liste senden.</li>
       </ol>
     </div>
     <div class="stack">
       <h3>Apache</h3>
-      <p>Mehr ist nicht nötig, die mitgelieferten Dateien <code>.htaccess</code> reichen aus.</p>
+      <p>Mehr ist nicht nötig.</p>
       <h3>Nginx</h3>
-      <p>Diese Regel gehört in den Server-Block. Ordner und PHP-Socket bitte anpassen.</p>
-<pre tabindex="0"><code>location ^~ /bring-import/ {
-    rewrite ^ /bring-import/index.php break;
+      <p>Führt deine Seite schon PHP aus, ist nichts weiter nötig. Sonst gehört das in den Server-Block, den PHP-Socket bitte anpassen.</p>
+<pre tabindex="0"><code>index index.php;
+
+location ~ \.php$ {
+    try_files $uri =404;
     include fastcgi_params;
     fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
     fastcgi_pass unix:/run/php/php-fpm.sock;
@@ -125,7 +130,7 @@ Content-Type: application/json
   <div class="split top">
     <h2>Gut zu wissen</h2>
     <ul class="list">
-        <li>Listen liegen als kleine Dateien im Ordner <code>data</code> auf deinem eigenen Webspace. Abgelaufene Dateien werden beim nächsten Anlegen einer Liste gelöscht.</li>
+        <li>Listen liegen als kleine Dateien im Ordner <code>data</code> auf deinem eigenen Webspace. Abgelaufene Dateien werden gelöscht, sobald du die Verwaltung öffnest oder eine Liste anlegst.</li>
         <li>Wer die Adresse einer Liste kennt, kann sie bis zum Ablauf lesen. Die Adressen sind zufällig und schwer zu erraten.</li>
         <li>Einheiten werden nicht umgerechnet. Gramm und Kilogramm bleiben getrennt.</li>
     </ul>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Bring Import">
+<rect width="128" height="128" rx="30" fill="#175c3c"/>
+<path d="M30 24a6 6 0 0 1 6-6h46a6 6 0 0 1 6 6v86l-9.670-8-9.660 8-9.670-8-9.670 8-9.660-8-9.670 8z" fill="#fffdf6"/>
+<path d="M42 38h32M42 55h20M42 72h14" stroke="#17261e" stroke-width="7" stroke-linecap="round"/>
+<path d="M66 72h36M88 54l18 18-18 18" fill="none" stroke="#175c3c" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M66 72h36M88 54l18 18-18 18" fill="none" stroke="#ffcb2e" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

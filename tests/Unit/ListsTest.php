@@ -15,7 +15,7 @@ final class ListsTest extends TestCase
         [$input, $errors] = validate($body);
 
         self::assertSame([], $errors);
-        self::assertSame($expected, ingredients($input['items']));
+        self::assertSame($expected, array_map(ingredientLine(...), mergeItems($input['items'])));
     }
 
     public static function ingredientLines(): array

@@ -17,6 +17,7 @@ back a link that opens it in Bring!.
 - Creating lists is protected by Basic Auth
 - Lists expire on their own, after 24 hours by default
 - Duplicate ingredients are merged
+- Every list has a readable page, and an admin page shows them all
 
 ## Installation
 
@@ -27,33 +28,35 @@ You need public web hosting with HTTPS and PHP 8.1 or newer.
 3. Upload everything to your web hosting, including the `.htaccess` files.
 4. Make sure PHP can write to the `data` folder.
 
+5. Open `https://example.org/bring-import/admin/` and sign in. If you see an empty overview, everything works.
+
 ### Apache
 
-Nothing else to do, the included `.htaccess` files are enough. Many simple hosting plans use Apache or a
-compatible server.
+Nothing else to do. If signing in fails although the password is correct, check that the hidden file `.htaccess`
+has been uploaded.
 
 ### Nginx
 
-Nginx ignores `.htaccess` files. Add this rule to your server block, and adjust the folder and the PHP socket:
+Nothing else to do if your site already runs PHP. Otherwise add this to your server block and adjust the PHP socket:
 
 ```nginx
-location ^~ /bring-import/ {
-    rewrite ^ /bring-import/index.php break;
+index index.php;
+
+location ~ \.php$ {
+    try_files $uri =404;
     include fastcgi_params;
     fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
     fastcgi_pass unix:/run/php/php-fpm.sock;
 }
 ```
 
-The rule sends every request to the application, so no other file in the folder is served directly.
-
-Both variants are tested automatically. With any other server, make sure that it runs PHP files and never
-delivers them as text.
+Both variants are tested automatically. No URL rewriting is needed. With any other server, make sure that it runs
+PHP files and never delivers them as text.
 
 ## Usage
 
 ```sh
-curl -u bring-import:PASSWORD https://example.org/bring-import/api/lists \
+curl -u bring-import:PASSWORD https://example.org/bring-import/api/lists/ \
   -H 'Content-Type: application/json' \
   -d '{
     "title": "Groceries",
@@ -76,16 +79,24 @@ The response contains `bringUrl`. Open that link on your phone.
 | `items[].note` | no | Extra information |
 | `expiresInHours` | no | 1 to 168, default 24 |
 
-Limits, errors and deleting a list are described in [openapi.yaml](openapi.yaml).
+Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yaml).
 
-If the server answers with 404, URL rewriting is probably not active. On many servers it helps to put
-`/index.php` in front of the path: `https://example.org/bring-import/index.php/api/lists`.
+Mind the slash at the end of the address. Without it, many servers redirect the request and the list gets lost.
+
+## The pages
+
+- **`lists/?id=…`** is the public page of a list. Bring! reads it, and people get a readable list with a button
+  for Bring!.
+- **`admin/`** shows all current lists. You can view, open and delete them there. It uses the user and password
+  of the API.
+
+Both pages appear in English or German, depending on the browser.
 
 ## Where is the data stored?
 
 Each list is one small file in the `data` folder on your web hosting. Requesting such a file directly shows
 nothing. A list is no longer available once it has expired. Its file is deleted when someone opens
-the list again or when the next list is created.
+the list or the admin page, or when the next list is created.
 
 Anyone who knows the address of a list can read it until it expires, so do not put private information
 into a list. When a list is imported, the Bring! server reads its page.

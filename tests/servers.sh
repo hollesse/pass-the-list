@@ -14,16 +14,14 @@ chmod a+rwx "$dir/bring-import/data"
 
 case "${1:-}" in
   apache)
-    docker run -d --name "$web" -p 127.0.0.1::80 -v "$dir/bring-import:/var/www/html/bring-import" php:8.4-apache \
-      sh -c 'a2enmod -q rewrite && exec apache2-foreground' >/dev/null
+    docker run -d --name "$web" -p 127.0.0.1::80 -v "$dir/bring-import:/var/www/html/bring-import" php:8.4-apache >/dev/null
     ;;
   nginx)
-    # The documented rule, with the address of the PHP container instead of the local socket.
-    # The general PHP rule is what many Nginx sites have anyway.
+    # The documented rules, with the address of the PHP container instead of the local socket.
     {
       echo 'server { listen 80; root /var/www/html;'
       sed "s#unix:/run/php/php-fpm.sock#$php:9000#" "$root/examples/nginx.conf"
-      echo "location ~ \\.php\$ { include fastcgi_params; fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name; fastcgi_pass $php:9000; } }"
+      echo '}'
     } > "$dir/site.conf"
     docker network create "$web" >/dev/null
     docker run -d --name "$php" --network "$web" -v "$dir/bring-import:/var/www/html/bring-import" php:8.4-fpm >/dev/null
@@ -49,10 +47,10 @@ hidden() { # description, address, secret text
   if curl -s "$2" | grep -qF -- "$3"; then fail "$1"; else echo "ok   $1"; fi
 }
 
-for _ in $(seq 30); do [ "$(status "$base/api/lists")" = 401 ] && break; sleep 1; done
+for _ in $(seq 30); do [ "$(status "$base/api/lists/")" = 401 ] && break; sleep 1; done
 
-equal 'no credentials 401' 401 "$(status -H 'Content-Type: application/json' -d "$json" "$base/api/lists")"
-created=$(create -u test:a-long-password "$base/api/lists")
+equal 'no credentials 401' 401 "$(status -H 'Content-Type: application/json' -d "$json" "$base/api/lists/")"
+created=$(create -u test:a-long-password "$base/api/lists/")
 url=$(sed -n 's/.*"url":"\([^"]*\)".*/\1/p' <<< "$created")
 [ -n "$url" ] || fail "create a list: $created"
 equal 'list is public' 200 "$(status "$url")"
@@ -61,5 +59,9 @@ file=$(cd "$dir/bring-import/data" && echo *.php)
 hidden 'stored list reveals nothing' "$base/data/$file" Milk
 hidden 'data folder is not listed' "$base/data/" "$file"
 hidden 'config.php reveals nothing' "$base/config.php" a-long-password
-equal 'delete 204' 204 "$(status -u test:a-long-password -X DELETE "$base/api/lists/${url##*/}")"
+hidden 'program files reveal nothing' "$base/src/app.php" php
+equal 'admin page needs credentials' 401 "$(status "$base/admin/")"
+equal 'admin page shows the list' 1 "$(curl -s -u test:a-long-password "$base/admin/" | grep -cF '<h3>Groceries</h3>')"
+equal 'style sheet is delivered' 200 "$(status "$base/assets/ds.css")"
+equal 'delete 204' 204 "$(status -u test:a-long-password -X DELETE "$base/api/lists/?id=${url##*=}")"
 echo 'All good'

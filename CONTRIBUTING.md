@@ -27,7 +27,7 @@ tests/servers.sh nginx
 To try it out, copy `app/config.sample.php` to `app/config.php`, set a password and run:
 
 ```sh
-php -S localhost:8080 -t app app/index.php
+php -S localhost:8080 -t app
 ```
 
 Bring! can only import lists from a public address, not from localhost.
@@ -36,7 +36,8 @@ Bring! can only import lists from a public address, not from localhost.
 
 - Add a test for new behaviour and keep [openapi.yaml](openapi.yaml) in sync with the code.
 - Update both readme files and both language versions of the website if they are affected.
-- Website components live in `website/ds.css` and are shown in `website/designsystem.html`.
+- Components live in `website/ds.css` and are shown in `website/designsystem.html`. The application uses copies in
+  `app/assets`, a test makes sure that they are identical.
 - Add a line to `CHANGELOG.md`.
 
 ## Releases
