@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.1.0-alpha.2 (2026-12-30)
 
 - Every version has its own folder in `versions`, and `current.txt` names the active one. Updates can be uploaded over the old version, and going back is possible. Addresses, lists, account and tokens stay the same. When updating from 0.1.0-alpha.1, delete the old folders `src` and `assets`
 - More space between language and menu button on small screens

@@ -73,8 +73,6 @@ Kopiere `config.sample.php` als `config.php` und trage ein:
 **Zurück zur vorherigen Version:** Trage den Namen ihres Ordners in `versions` in die Datei `current.txt` ein. Ältere
 Ordner in `versions` kannst du löschen, nur nicht den, der in `current.txt` steht.
 
-**Von 0.1.0-alpha.1:** Lösche außerdem die Ordner `src` und `assets` neben `data`. Sie liegen jetzt in `versions`.
-
 Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Changelog](CHANGELOG.md) (auf Englisch).
 
 ### Wenn etwas nicht klappt

@@ -75,8 +75,6 @@ Copy `config.sample.php` to `config.php` and set:
 **Going back:** write the name of the previous folder in `versions` into the file `current.txt`. You can delete older
 folders in `versions`, but not the one that `current.txt` names.
 
-**From 0.1.0-alpha.1:** also delete the folders `src` and `assets` next to `data`. They have moved to `versions`.
-
 The settings page shows which version is running. The [changelog](CHANGELOG.md) says what is new.
 
 ### If something does not work
