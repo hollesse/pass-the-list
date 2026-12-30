@@ -2,6 +2,11 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 0.1.0-alpha.5 (2026-12-30)
+
+- First version that can be installed from the settings page, starting from 0.1.0-alpha.4. The application itself has not changed
+- The readme describes both ways of updating step by step
+
 ## 0.1.0-alpha.4 (2026-12-30)
 
 - Updates from the settings page: it looks for a new version when you ask it to, checks its seal, tries it out and only then switches. `'updates' => false` in `config.php` turns this off. This version still has to be installed by FTP
