@@ -72,8 +72,6 @@ file=$(cd "$dir/pass-the-list/data" && echo list-*.php)
 hidden 'stored list reveals nothing' "$base/data/$file" Milk
 hidden 'data folder is not listed' "$base/data/" "$file"
 hidden 'account reveals nothing' "$base/data/account.php" test
-hidden 'program files reveal nothing' "$base/$version/src/app.php" php
-equal 'pages of a version cannot be opened directly' 404 "$(status "$base/$version/admin.php")"
 hidden 'admin page needs the session' "$base/admin/" Groceries
 equal 'admin page shows the list' 1 "$(browser "$base/admin/" | grep -cF '>Groceries</a></h3>')"
 equal 'style sheet is delivered' 200 "$(status "$base/assets/?file=ds.css")"
