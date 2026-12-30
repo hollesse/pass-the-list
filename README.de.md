@@ -69,26 +69,50 @@ Kopiere `config.sample.php` als `config.php` und trage ein:
 
 ### Aktualisieren
 
-**Mit einem Klick:** Öffne in der Verwaltung die „Einstellungen“ und wähle „Nach Updates suchen“. Nur dann fragt dein
-Server bei GitHub nach. Vor dem Installieren prüft er das Siegel des Projekts, fragt nach deinem Passwort und probiert die
-neue Version aus, während Besucher noch die alte sehen. Klappt etwas nicht, läuft die alte Version weiter. Nutzt du eine
-Vorabversion wie `1.1.0-alpha.1`, werden dir auch Vorabversionen angeboten.
+Es gibt zwei Wege: mit einem Klick in den Einstellungen oder per FTP. Listen, Tokens und Einstellungen bleiben bei beiden.
 
-Dafür braucht PHP die Erweiterungen `curl`, `openssl` und `zip` und Schreibrechte im Ordner der Anwendung. Zum Abschalten
-kopierst du `config.sample.php` als `config.php` und setzt `'updates' => false`.
+Pass the List sucht nie von selbst nach Updates und installiert keins ohne dich. Willst du von neuen Versionen erfahren,
+wähle auf [GitHub](https://github.com/hollesse/pass-the-list) „Watch“, „Custom“ und „Releases“. Was neu ist, steht im
+[Changelog](CHANGELOG.md) (auf Englisch). Welche Version läuft, steht in den Einstellungen.
 
-**Per FTP:** Das geht immer. Braucht ein Update diesen Weg, steht es in den Einstellungen.
+#### Mit einem Klick
 
-1. Sichere den Ordner `data` und, falls vorhanden, `config.php`.
-2. Lade den Ordner `versions` der neuen Version in den Ordner auf deinem Webspace. Die bisherige Version bleibt
+Das geht ab Version 0.1.0-alpha.4. Ältere Versionen musst du einmal per FTP aktualisieren.
+
+1. Öffne in der Verwaltung die „Einstellungen“ und wähle „Nach Updates suchen“.
+2. Gibt es eine neue Version, gib dein Passwort ein und wähle „Installieren“.
+3. Lass die Seite offen, bis dort „Das Update ist installiert.“ steht.
+
+Vor dem Installieren prüft dein Server das Siegel des Projekts. Danach probiert dein Browser die neue Version aus, während
+Besucher noch die alte sehen. Klappt etwas nicht, läuft die alte Version weiter. Nutzt du eine Vorabversion wie
+`1.1.0-alpha.1`, werden dir auch Vorabversionen angeboten.
+
+PHP braucht dafür die Erweiterungen `curl`, `openssl` und `zip` und Schreibrechte im Ordner der Anwendung. Fehlt etwas, steht es auf
+der Seite, und du kannst per FTP aktualisieren.
+
+Zum Abschalten dieser Updates kopierst du `config.sample.php` als `config.php` und setzt `'updates' => false`.
+
+#### Per FTP
+
+Das geht immer. Manche Updates brauchen diesen Weg, dann steht es in den Einstellungen.
+
+1. Lade `pass-the-list-v….zip` aus dem [Release](https://github.com/hollesse/pass-the-list/releases) herunter und entpacke die Datei.
+2. Sichere den Ordner `data` von deinem Webspace und, falls vorhanden, `config.php`.
+3. Lade den Inhalt des Ordners `versions` in den Ordner `versions` auf deinem Webspace. Die bisherige Version bleibt
    daneben liegen.
-3. Lade danach alles andere hoch und überschreibe vorhandene Dateien. Ordner müssen zusammengeführt werden, nicht
+4. Lade danach alles andere hoch und überschreibe vorhandene Dateien. Ordner müssen zusammengeführt werden, nicht
    ersetzt: In `data` liegen dein Konto, deine Tokens und deine Listen.
+5. Öffne die Einstellungen und prüfe, ob dort die neue Version steht.
 
-**Zurück zur vorherigen Version:** Trage den Namen ihres Ordners in `versions` in die zweite Zeile der Datei `current.php` ein. Updates aus den Einstellungen behalten die vorherige Version und löschen ältere. Ältere
-Ordner in `versions` kannst du auch selbst löschen, nur nicht den, der in `current.php` steht.
+Die Reihenfolge ist wichtig: `current.php` schaltet auf die neue Version um, sie muss dann schon vollständig da sein.
 
-Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Changelog](CHANGELOG.md) (auf Englisch).
+#### Zurück zur vorherigen Version
+
+Jede Version hat ihren eigenen Ordner in `versions`. Trage den Namen des vorherigen in die zweite Zeile der Datei
+`current.php` ein.
+
+Ein Update mit einem Klick behält die vorherige Version und löscht ältere. Nach einem Update per FTP kannst du ältere Ordner
+selbst löschen, nur nie den, der in `current.php` steht.
 
 ### Wenn etwas nicht klappt
 

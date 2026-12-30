@@ -71,27 +71,50 @@ Copy `config.sample.php` to `config.php` and set:
 
 ### Updating
 
-**With one click:** open “Settings” on the admin page and choose “Look for updates”. Your server asks GitHub only then.
-Before installing, it checks the seal of the project, asks for your password and tries the new version out while visitors
-still see the old one. If something fails, the old version keeps running. If you use a preview such as `1.1.0-alpha.1`,
-you are offered previews too.
+There are two ways: with a click on the settings page, or by FTP. Your lists, tokens and settings stay either way.
 
-This needs the PHP extensions `curl`, `openssl` and `zip`, and PHP must be able to write to the folder of the application.
-To switch it off, copy `config.sample.php` to `config.php` and set `'updates' => false`.
+Pass the List never looks for updates on its own and never installs one without you. To hear about new versions, choose
+“Watch”, “Custom” and “Releases” on [GitHub](https://github.com/hollesse/pass-the-list). The [changelog](CHANGELOG.md)
+says what is new, and the settings page shows which version is running.
 
-**By FTP:** this always works, and the settings page tells you if an update needs it.
+#### With a click
 
-1. Make a copy of the folder `data` and, if you have one, of `config.php`.
-2. Upload the folder `versions` of the new version into the folder on your web hosting. The version you have been using
-   stays next to it.
-3. Then upload everything else and overwrite the files that are already there. Folders have to be merged, not
+This works from version 0.1.0-alpha.4 on. Older versions have to be updated by FTP once.
+
+1. Open “Settings” on the admin page and choose “Look for updates”.
+2. If there is a new version, enter your password and choose “Install”.
+3. Keep the page open until it says “The update is installed.”
+
+Before installing, your server checks the seal of the project. Then your browser tries the new version out while
+visitors still see the old one. If something fails, the old version keeps running. If you use a preview such as
+`1.1.0-alpha.1`, you are offered previews too.
+
+PHP needs the extensions `curl`, `openssl` and `zip` for this, and has to be able to write to the folder of the application. If
+something is missing, the page tells you, and you can update by FTP.
+
+To switch these updates off, copy `config.sample.php` to `config.php` and set `'updates' => false`.
+
+#### By FTP
+
+This always works. Some updates need it, the settings page tells you then.
+
+1. Download `pass-the-list-v….zip` from the [release](https://github.com/hollesse/pass-the-list/releases) and unpack it.
+2. Make a copy of the folder `data` on your web hosting and, if you have one, of `config.php`.
+3. Upload the content of the folder `versions` into the folder `versions` on your web hosting. The version you have been
+   using stays next to it.
+4. Then upload everything else and overwrite the files that are already there. Folders have to be merged, not
    replaced: `data` holds your account, your tokens and your lists.
+5. Open the settings page and check that it shows the new version.
 
-**Going back:** write the name of the previous folder in `versions` into the second line of
-the file `current.php`. Updates from the settings page keep the previous version and delete older ones. You can delete older
-folders in `versions` yourself, but not the one that `current.php` names.
+The order matters: `current.php` switches to the new version, so that version has to be complete by then.
 
-The settings page shows which version is running. The [changelog](CHANGELOG.md) says what is new.
+#### Going back
+
+Every version has its own folder in `versions`. Write the name of the previous one into the second line of the file
+`current.php`.
+
+An update with a click keeps the previous version and deletes older ones. After updating by FTP you can delete older
+folders yourself, but never the one that `current.php` names.
 
 ### If something does not work
 
