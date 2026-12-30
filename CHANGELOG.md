@@ -2,6 +2,10 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- The admin page needs less space above and below the navigation
+
 ## 0.1.0-alpha.5 (2026-12-30)
 
 - First version that can be installed from the settings page, starting from 0.1.0-alpha.4. The application itself has not changed

@@ -105,7 +105,7 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
     $heading = $t[$page === 'edit' && $draft['id'] === '' ? 'newList' : $page];
 
     sendPage($error === null ? 200 : 422, text($page) . ' · Pass the List', '../', <<<HTML
-    <header class="band sun slim">
+    <header class="band sun tight">
       <nav class="nav bar" aria-label="{$t['admin']}">$brand
         <button class="menu-button" type="button" aria-expanded="false" aria-controls="menu" aria-label="{$t['menu']}">$icon</button>
         <div class="menu" id="menu">$links
