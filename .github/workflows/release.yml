@@ -57,8 +57,8 @@ jobs:
         run: |
           tools/package.sh pass-the-list
           # The package has to consist of exactly the sealed files.
-          (cd pass-the-list && sed -n 's/^entry \([^ ]*\) /\1  /p' ../sealed/update.txt | sha256sum -c --quiet)
-          (cd "pass-the-list/versions/$VERSION" && sed -n 's/^file \([^ ]*\) /\1  /p' "$GITHUB_WORKSPACE/sealed/update.txt" | sha256sum -c --quiet)
+          (cd pass-the-list && sed -n 's/^entry \([^ ]*\) /\1  /p' ../sealed/update.txt | sha384sum -c --quiet)
+          (cd "pass-the-list/versions/$VERSION" && sed -n 's/^file \([^ ]*\) /\1  /p' "$GITHUB_WORKSPACE/sealed/update.txt" | sha384sum -c --quiet)
           test "$(find "pass-the-list/versions/$VERSION" -type f | wc -l)" = "$(grep -c '^file ' sealed/update.txt)"
           zip -qr "pass-the-list-$TAG.zip" pass-the-list
       - name: Publish the release

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Manages the keys that protect updates of Pass the List and seals releases. Runs on macOS and Linux.
 #
-# Two keys, each protected by its own password:
+# Two keys (ECDSA on the curve P-384 with SHA-384), each protected by its own password:
 # - The seal key signs releases. It is stored on the computers of the maintainer.
 # - The reserve key only signs the key list, which says which seal key is valid. It is kept in a password manager,
 #   this program never writes it to disk.
@@ -24,7 +24,7 @@ ROUNDS=1000000
 MIN_PASSWORD=16
 VERSION_PATTERN='[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z]+(\.[0-9a-z]+)*)?'
 BASE64='[A-Za-z0-9+/]+=*'
-KEY_PATTERN='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE[A-Za-z0-9+/]{86}==' # public key on the curve P-256
+KEY_PATTERN='MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE[A-Za-z0-9+/]{128}' # public key on the curve P-384
 
 # --- Output and input -------------------------------------------------------------------------------------------------
 
@@ -91,13 +91,13 @@ find_openssl() {
 
 encode() { "$OPENSSL" base64 -A; }
 decode() { "$OPENSSL" base64 -d -A; }
-checksum() { "$OPENSSL" dgst -sha256 -r | cut -d' ' -f1; }
+checksum() { "$OPENSSL" dgst -sha384 -r | cut -d' ' -f1; }
 plain() { tr -d '\000-\010\013-\037\177'; } # texts from the repository cannot control the terminal
 matches() { [[ $1 =~ ^($2)$ ]]; } # text, pattern
 
 # Keys that are not encrypted only exist in pipes between two OpenSSL processes. Passwords are never arguments.
 create_key() { # password; prints the encrypted key
-  "$OPENSSL" genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null |
+  "$OPENSSL" genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-384 2>/dev/null |
     "$OPENSSL" pkcs8 -topk8 -v2 aes-256-cbc -v2prf hmacWithSHA256 -iter $ROUNDS -outform DER -passout fd:3 3< <(printf '%s\n' "$1") |
     encode
 }
@@ -111,14 +111,14 @@ public_key() { # encrypted key, password
 }
 
 sign() { # encrypted key, password, file
-  unlock "$1" "$2" | "$OPENSSL" dgst -sha256 -sign /dev/stdin "$3" | encode
+  unlock "$1" "$2" | "$OPENSSL" dgst -sha384 -sign /dev/stdin "$3" | encode
 }
 
 is_signed() { # public key, signature, file
   matches "$1" "$KEY_PATTERN" && matches "$2" "$BASE64" || return 1
   printf '%s' "$1" | decode | "$OPENSSL" pkey -pubin -inform DER -out "$TMP/public.pem" 2>/dev/null || return 1
   printf '%s' "$2" | decode > "$TMP/signature" || return 1
-  "$OPENSSL" dgst -sha256 -verify "$TMP/public.pem" -signature "$TMP/signature" "$3" >/dev/null 2>&1
+  "$OPENSSL" dgst -sha384 -verify "$TMP/public.pem" -signature "$TMP/signature" "$3" >/dev/null 2>&1
 }
 
 fingerprint() { printf '%s' "$1" | decode | checksum; } # public key
@@ -160,8 +160,8 @@ is_list() { # file
     NR == 2 { ok = ok && NF == 2 && $1 == "number" && $2 ~ /^[1-9][0-9]*$/ && length($2) < 7; next }
     NR == 3 { ok = ok && NF == 2 && $1 == "date" && $2 ~ /^[0-9-]+$/; next }
     NR == 4 { ok = ok && NF == 2 && $1 == "key"; next }
-    $1 == "revoked" && NF == 2 && length($2) == 64 && $2 ~ /^[0-9a-f]+$/ { next }
-    $1 == "genuine" && NF == 3 && length($3) == 64 && $3 ~ /^[0-9a-f]+$/ && $2 ~ /^[0-9a-z.-]+$/ { next }
+    $1 == "revoked" && NF == 2 && length($2) == 96 && $2 ~ /^[0-9a-f]+$/ { next }
+    $1 == "genuine" && NF == 3 && length($3) == 96 && $3 ~ /^[0-9a-f]+$/ && $2 ~ /^[0-9a-z.-]+$/ { next }
     { ok = 0; exit }
     END { exit !(ok && NR >= 4) }' "$1" && matches "$(value key "$1")" "$KEY_PATTERN"
 }

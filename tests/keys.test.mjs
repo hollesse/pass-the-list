@@ -2,6 +2,7 @@
 // a second one, and the commands of the workflows. Needs OpenSSL 3.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -155,6 +156,8 @@ test('refuses the same list again and a list of somebody else', async () => {
   const line = found(output, 'ptl-list');
   refused(workflow('publish-list', line), /not signed with the old one/);
   refused(workflow('publish-list', `${line}:AAAA`), /not signed with the old one/);
+  const weak = generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  refused(workflow('publish-list', line.replace(/[^:]*$/, weak)), /not a line/);
   assert.equal(git('status', '--porcelain'), '');
 });
 
