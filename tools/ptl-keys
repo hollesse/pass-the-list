@@ -16,7 +16,8 @@ export LC_ALL=C
 umask 077
 unset GIT_DIR GIT_WORK_TREE
 
-REPO=${PTL_REPO:-https://github.com/hollesse/pass-the-list.git}
+REPO=${PTL_REPO:-git@github.com:hollesse/pass-the-list.git}
+REPO_WITHOUT_SSH=${PTL_REPO:-https://github.com/hollesse/pass-the-list.git}
 WEB=https://github.com/hollesse/pass-the-list
 HOME_DIR=${PTL_HOME:-$HOME/.config/pass-the-list-keys}
 ROUNDS=1000000
@@ -179,8 +180,9 @@ handover_text() { printf 'pass-the-list reserve key\n%s\n' "$1"; } # new public 
 fetch() { # a fresh copy of the repository; nothing from it is ever executed
   rm -rf "$TMP/repo"
   unset GIT_DIR
-  git clone --quiet --bare "$REPO" "$TMP/repo" ||
-    die 'The repository cannot be read. Does "git clone" work on this computer?' 'Das Repo lässt sich nicht lesen. Klappt „git clone“ auf diesem Rechner?'
+  git clone --quiet --bare "$REPO" "$TMP/repo" 2>"$TMP/error" ||
+    git clone --quiet --bare "$REPO_WITHOUT_SSH" "$TMP/repo" ||
+    { cat "$TMP/error" >&2; die 'The repository cannot be read. Does "git clone" work on this computer?' 'Das Repo lässt sich nicht lesen. Klappt „git clone“ auf diesem Rechner?'; }
   export GIT_DIR=$TMP/repo
   : > "$TMP/list"
   PUBLISHED=0
