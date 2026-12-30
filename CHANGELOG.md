@@ -2,6 +2,11 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Releases are sealed with a key that is not on GitHub. This prepares updates from the admin page
+- The ZIP file only contains what belongs on the web hosting, without readme files, license, changelog and API description
+
 ## 0.1.0-alpha.2 (2026-12-30)
 
 - Every version has its own folder in `versions`, and `current.txt` names the active one. Updates can be uploaded over the old version, and going back is possible. Addresses, lists, account and tokens stay the same. When updating from 0.1.0-alpha.1, delete the old folders `src` and `assets`

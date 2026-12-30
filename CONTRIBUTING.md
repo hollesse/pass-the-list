@@ -52,6 +52,7 @@ Bring! can only import lists from a public address, not from localhost.
 | `app/versions/dev/src/app.php`, `auth.php` | Storage and JSON, account and tokens |
 | `app/versions/dev/src/page.php`, `admin.php` | HTML frame and texts, pages of the admin area |
 | `tools/package.sh` | Puts together what people upload |
+| `tools/ptl-keys`, `keys/` | Seals releases, and the published list of valid keys |
 | `website/` | Project website and design system |
 | `tests/` | Unit tests, HTTP tests and the test behind real web servers |
 
@@ -71,7 +72,20 @@ default in `readList()`.
 
 ## Releases
 
-Set the new version in `app/versions/dev/src/app.php` and `openapi.yaml`, change “Unreleased” in `CHANGELOG.md` to a heading such as
-`## 1.0.0 (2027-01-31)` and publish a
-release on GitHub with a tag such as `v1.0.0`. Tag, version and heading have to match.
-The pipeline runs the tests again and attaches the ZIP file to the release.
+Every release is sealed with a key that is not on GitHub. Only the maintainer can do this:
+
+1. Set the new version in `app/versions/dev/src/app.php` and `openapi.yaml`, change “Unreleased” in `CHANGELOG.md` to a
+   heading such as `## 1.0.0 (2027-01-31)` and push to `main`.
+2. Start `ptl-keys` and choose “Seal a version”. It shows all changes since the last sealed version and prints a line.
+3. Paste the line into the workflow “Release”. It checks the seal, runs the tests, creates the tag and publishes the
+   release with the ZIP file.
+
+`ptl-keys` runs on macOS and Linux and needs Git and OpenSSL 3. Use a copy outside the repository, and look at the
+changes before you replace it with a newer one:
+
+```sh
+mkdir -p ~/.local/bin && cp tools/ptl-keys ~/.local/bin/ && ~/.local/bin/ptl-keys
+```
+
+It also creates, replaces and revokes keys. The result is a line for the workflow “Key list”, which stores the signed
+list in the folder `keys`. `node --test tests/keys.test.mjs` plays through all of this with keys that are thrown away.

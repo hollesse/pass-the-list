@@ -1,31 +1,73 @@
 name: Release
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      line:
+        description: The line of ptl-keys, it starts with ptl-seal
+        required: true
 permissions:
   contents: read
+concurrency:
+  group: publish
 jobs:
+  seal:
+    name: Seal
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      commit: ${{ steps.check.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: check
+        shell: bash # stops if the first command of a pipe fails
+        env:
+          LINE: ${{ inputs.line }}
+        run: tools/ptl-keys check-seal "$LINE" "$RUNNER_TEMP/sealed" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sealed
+          path: ${{ runner.temp }}/sealed
   test:
+    needs: seal
     uses: ./.github/workflows/ci.yml
-  package:
-    name: ZIP file
-    needs: test
+    with:
+      ref: ${{ needs.seal.outputs.commit }}
+  publish:
+    name: Publish
+    needs: [seal, test]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: v${{ needs.seal.outputs.version }}
+      VERSION: ${{ needs.seal.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check that the application and the changelog have the version of the tag
-        run: |
-          grep -qF "const VERSION = '${TAG#v}';" app/versions/dev/src/app.php
-          grep -qF "## ${TAG#v} (" CHANGELOG.md
+        with:
+          ref: ${{ needs.seal.outputs.commit }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: sealed
+          path: sealed
       - name: Package the application
         run: |
           tools/package.sh pass-the-list
-          zip -r "pass-the-list-$TAG.zip" pass-the-list
-      - name: Attach the ZIP file to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" "pass-the-list-$TAG.zip"
+          # The package has to consist of exactly the sealed files.
+          (cd pass-the-list && sed -n 's/^entry \([^ ]*\) /\1  /p' ../sealed/update.txt | sha256sum -c --quiet)
+          (cd "pass-the-list/versions/$VERSION" && sed -n 's/^file \([^ ]*\) /\1  /p' "$GITHUB_WORKSPACE/sealed/update.txt" | sha256sum -c --quiet)
+          test "$(find "pass-the-list/versions/$VERSION" -type f | wc -l)" = "$(grep -c '^file ' sealed/update.txt)"
+          zip -qr "pass-the-list-$TAG.zip" pass-the-list
+      - name: Publish the release
+        run: |
+          # The tag contains the seal, so ptl-keys can check it later.
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' tag -a "$TAG" -F sealed/seal
+          git push origin "refs/tags/$TAG"
+          awk -v heading="## $VERSION (" 'index($0, "## ") == 1 { show = index($0, heading) == 1; next } show' CHANGELOG.md > notes.md
+          printf '\nInstalling and updating: see the [readme](https://github.com/hollesse/pass-the-list/blob/%s/README.md#installation).\n' "$TAG" >> notes.md
+          case "$VERSION" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$TAG" --verify-tag "$kind" --title "$VERSION" --notes-file notes.md \
+            "pass-the-list-$TAG.zip" sealed/update.txt sealed/update.sig

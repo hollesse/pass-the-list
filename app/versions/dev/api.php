@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// The API, described in openapi.yaml: GET shows all lists, POST creates one, DELETE ?id=... removes one.
+// The API, described in openapi.yaml of the project: GET shows all lists, POST creates one, DELETE ?id=... removes one.
 
 require __DIR__ . '/src/app.php';
 

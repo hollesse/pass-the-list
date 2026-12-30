@@ -1,0 +1,651 @@
+#!/usr/bin/env bash
+# Manages the keys that protect updates of Pass the List and seals releases. Runs on macOS and Linux.
+#
+# Two keys, each protected by its own password:
+# - The seal key signs releases. It is stored on the computers of the maintainer.
+# - The reserve key only signs the key list, which says which seal key is valid. It is kept in a password manager,
+#   this program never writes it to disk.
+#
+# Start it without arguments from a copy outside the repository. It never changes anything on GitHub, it prints lines
+# to paste into the workflows "Release" and "Key list". These use the commands at the end of this file.
+#
+# Written for bash 3.2, the version macOS comes with.
+# shellcheck disable=SC1111,SC2015 # German quotation marks, and "a && b || stop"
+set -euo pipefail
+export LC_ALL=C
+umask 077
+unset GIT_DIR GIT_WORK_TREE
+
+REPO=${PTL_REPO:-https://github.com/hollesse/pass-the-list.git}
+WEB=https://github.com/hollesse/pass-the-list
+HOME_DIR=${PTL_HOME:-$HOME/.config/pass-the-list-keys}
+ROUNDS=1000000
+MIN_PASSWORD=16
+VERSION_PATTERN='[0-9]+\.[0-9]+\.[0-9]+(-[0-9a-z]+(\.[0-9a-z]+)*)?'
+BASE64='[A-Za-z0-9+/]+=*'
+KEY_PATTERN='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE[A-Za-z0-9+/]{86}==' # public key on the curve P-256
+
+# --- Output and input -------------------------------------------------------------------------------------------------
+
+case "${PTL_LANGUAGE:-${LANGUAGE:-${LANG:-en}}}" in de*) GERMAN=1 ;; *) GERMAN= ;; esac
+t() { if [ -n "$GERMAN" ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; } # English, German
+say() { t "$1" "$2"; echo; }
+die() { { echo; say "$1" "$2"; } >&2; exit 1; }
+title() { echo; printf '== '; t "$1" "$2"; echo ' =='; echo; }
+
+ask() { # question in English, German; the answer is in $REPLY
+  echo; t "$1" "$2"; printf ' '
+  IFS= read -r REPLY || die 'Cancelled.' 'Abgebrochen.'
+}
+
+confirm() { # question in English, German; only "yes" counts
+  ask "$1 [yes/no]" "$2 [ja/nein]"
+  case "$REPLY" in yes | ja) return 0 ;; *) return 1 ;; esac
+}
+
+paste_line() { # prompt in English, German; invisible, and also if the terminal has broken the line; in $REPLY
+  local more
+  echo; t "$1" "$2"; printf ' '
+  IFS= read -rs REPLY || die 'Cancelled.' 'Abgebrochen.'
+  while IFS= read -rs -t 1 more; do REPLY=$REPLY$more; done
+  REPLY=$(printf '%s' "$REPLY" | tr -d '[:space:]')
+  echo
+}
+
+ask_password() { # prompt in English, German; in $REPLY
+  t "$1" "$2"; printf ' '
+  IFS= read -rs REPLY || die 'Cancelled.' 'Abgebrochen.'
+  echo
+}
+
+new_password() { # name of the key in English, German, password that is not allowed; in $REPLY
+  local first
+  while :; do
+    echo
+    ask_password "New password for the $1:" "Neues Passwort für den $2:"
+    first=$REPLY
+    if [ ${#first} -lt $MIN_PASSWORD ]; then
+      say "Please use at least $MIN_PASSWORD characters." "Bitte mindestens $MIN_PASSWORD Zeichen."
+    elif [ "$first" = "$3" ]; then
+      say 'Please use a different password for each key.' 'Bitte für jeden Schlüssel ein anderes Passwort.'
+    else
+      ask_password 'Once more:' 'Noch einmal:'
+      [ "$REPLY" = "$first" ] && return
+      say 'The passwords are different.' 'Die Passwörter sind verschieden.'
+    fi
+  done
+}
+
+# --- Keys and signatures ----------------------------------------------------------------------------------------------
+
+find_openssl() {
+  local candidate
+  for candidate in openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
+    case "$("$candidate" version 2>/dev/null || true)" in
+      'OpenSSL '[3-9]*) OPENSSL=$candidate; return ;;
+    esac
+  done
+  die 'OpenSSL 3 is missing. On a Mac: brew install openssl@3' 'OpenSSL 3 fehlt. Auf dem Mac: brew install openssl@3'
+}
+
+encode() { "$OPENSSL" base64 -A; }
+decode() { "$OPENSSL" base64 -d -A; }
+checksum() { "$OPENSSL" dgst -sha256 -r | cut -d' ' -f1; }
+plain() { tr -d '\000-\010\013-\037\177'; } # texts from the repository cannot control the terminal
+matches() { [[ $1 =~ ^($2)$ ]]; } # text, pattern
+
+# Keys that are not encrypted only exist in pipes between two OpenSSL processes. Passwords are never arguments.
+create_key() { # password; prints the encrypted key
+  "$OPENSSL" genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 2>/dev/null |
+    "$OPENSSL" pkcs8 -topk8 -v2 aes-256-cbc -v2prf hmacWithSHA256 -iter $ROUNDS -outform DER -passout fd:3 3< <(printf '%s\n' "$1") |
+    encode
+}
+
+unlock() { # encrypted key, password; only for pipes
+  printf '%s' "$1" | decode | "$OPENSSL" pkcs8 -inform DER -passin fd:3 3< <(printf '%s\n' "$2") 2>/dev/null
+}
+
+public_key() { # encrypted key, password
+  unlock "$1" "$2" | "$OPENSSL" pkey -pubout -outform DER 2>/dev/null | encode
+}
+
+sign() { # encrypted key, password, file
+  unlock "$1" "$2" | "$OPENSSL" dgst -sha256 -sign /dev/stdin "$3" | encode
+}
+
+is_signed() { # public key, signature, file
+  matches "$1" "$KEY_PATTERN" && matches "$2" "$BASE64" || return 1
+  printf '%s' "$1" | decode | "$OPENSSL" pkey -pubin -inform DER -out "$TMP/public.pem" 2>/dev/null || return 1
+  printf '%s' "$2" | decode > "$TMP/signature" || return 1
+  "$OPENSSL" dgst -sha256 -verify "$TMP/public.pem" -signature "$TMP/signature" "$3" >/dev/null 2>&1
+}
+
+fingerprint() { printf '%s' "$1" | decode | checksum; } # public key
+
+# --- The files that are signed ----------------------------------------------------------------------------------------
+
+# The description of a release: the checksum of every file. "entry" files are not replaced by updates.
+update_file() { # commit; prints the file
+  local commit=$1 version path mode type hash sum entries=0
+  matches "$commit" '[0-9a-f]{40}' || return 1
+  version=$(version_of "$commit") || return 1
+  printf 'pass-the-list update 1\nversion %s\ncommit %s\n' "$version" "$commit"
+  git ls-tree -r "$commit" -- app/versions/dev app/start.php app/admin/index.php app/api/lists.php app/lists/index.php > "$TMP/tree" || return 1
+  while read -r mode type hash path; do
+    if [ "$type" != blob ] || ! matches "$mode" '100(644|755)' || ! matches "$path" '[A-Za-z0-9._/-]+'; then
+      echo "Unexpected file: $path" >&2
+      return 1
+    fi
+    sum=$(git cat-file blob "$hash" | checksum) || return 1
+    case "$path" in
+      app/versions/dev/*) printf 'file %s %s\n' "$sum" "${path#app/versions/dev/}" ;;
+      *) printf 'entry %s %s\n' "$sum" "${path#app/}"; entries=$((entries + 1)) ;;
+    esac
+  done < "$TMP/tree"
+  [ $entries = 4 ]
+}
+
+version_of() { # commit
+  local version
+  version=$(git show "$1:app/versions/dev/src/app.php" 2>/dev/null | sed -n "s/^const VERSION = '\(.*\)';\$/\1/p")
+  matches "$version" "$VERSION_PATTERN" && printf '%s' "$version"
+}
+
+# The key list: a number that only grows, the valid seal key, revoked keys, and versions that are genuine although they
+# were sealed with a revoked key.
+is_list() { # file
+  awk '
+    NR == 1 { ok = ($0 == "pass-the-list keys 1"); next }
+    NR == 2 { ok = ok && NF == 2 && $1 == "number" && $2 ~ /^[1-9][0-9]*$/ && length($2) < 7; next }
+    NR == 3 { ok = ok && NF == 2 && $1 == "date" && $2 ~ /^[0-9-]+$/; next }
+    NR == 4 { ok = ok && NF == 2 && $1 == "key"; next }
+    $1 == "revoked" && NF == 2 && length($2) == 64 && $2 ~ /^[0-9a-f]+$/ { next }
+    $1 == "genuine" && NF == 3 && length($3) == 64 && $3 ~ /^[0-9a-f]+$/ && $2 ~ /^[0-9a-z.-]+$/ { next }
+    { ok = 0; exit }
+    END { exit !(ok && NR >= 4) }' "$1" && matches "$(value key "$1")" "$KEY_PATTERN"
+}
+
+value() { sed -n "s/^$1 //p" "$2"; } # name, file
+
+write_list() { # number, public seal key, file with lines for "revoked" and "genuine"
+  printf 'pass-the-list keys 1\nnumber %s\ndate %s\nkey %s\n' "$1" "$(date -u +%Y-%m-%d)" "$2"
+  cat "$3"
+}
+
+handover_text() { printf 'pass-the-list reserve key\n%s\n' "$1"; } # new public reserve key
+
+# --- What is published ------------------------------------------------------------------------------------------------
+
+fetch() { # a fresh copy of the repository; nothing from it is ever executed
+  rm -rf "$TMP/repo"
+  unset GIT_DIR
+  git clone --quiet --bare "$REPO" "$TMP/repo" ||
+    die 'The repository cannot be read. Does "git clone" work on this computer?' 'Das Repo lässt sich nicht lesen. Klappt „git clone“ auf diesem Rechner?'
+  export GIT_DIR=$TMP/repo
+  : > "$TMP/list"
+  PUBLISHED=0
+  if git show main:keys/keys.txt > "$TMP/list" 2>/dev/null; then
+    if [ -f "$HOME_DIR/reserve.pub" ]; then
+      if ! is_list "$TMP/list" || ! is_signed_by_reserve; then
+        PUBLISHED=-1
+        return
+      fi
+    fi
+    PUBLISHED=$(value number "$TMP/list")
+  fi
+}
+
+is_signed_by_reserve() {
+  local file signature
+  signature=$(git show main:keys/keys.sig 2>/dev/null) || return 1
+  # The old reserve key counts until the first list of the new one is published.
+  for file in reserve.pub reserve.old; do
+    if [ -f "$HOME_DIR/$file" ] && is_signed "$(cat "$HOME_DIR/$file")" "$signature" "$TMP/list"; then
+      [ "$file" = reserve.old ] || rm -f "$HOME_DIR/reserve.old"
+      return 0
+    fi
+  done
+  return 1
+}
+
+own_number() { if [ -f "$HOME_DIR/keys.txt" ]; then value number "$HOME_DIR/keys.txt"; else echo 0; fi; }
+
+# The newest list this computer knows. It never goes back to an older one.
+current_list() {
+  [ "$PUBLISHED" != -1 ] || die \
+    'The published key list is not signed with your reserve key. Did you replace the reserve key on another computer? Then take the keys over from there. Otherwise somebody has changed the repository: secure your GitHub account.' \
+    'Die veröffentlichte Schlüsselliste trägt nicht die Unterschrift deines Reserveschlüssels. Hast du ihn auf einem anderen Gerät ausgetauscht? Dann übernimm die Schlüssel von dort. Sonst hat jemand das Repo verändert: Sichere dein GitHub-Konto.'
+  if [ "$PUBLISHED" -gt "$(own_number)" ]; then
+    store keys.txt < "$TMP/list"
+    rm -f "$HOME_DIR/list-line"
+  elif [ "$PUBLISHED" = "$(own_number)" ] && ! cmp -s "$TMP/list" "$HOME_DIR/keys.txt"; then
+    die 'The published key list has the same number as the one on this device, but different content. Did you create one on two devices? Then take the keys over from the device whose list was published.' \
+      'Die veröffentlichte Schlüsselliste hat dieselbe Nummer wie die auf diesem Gerät, aber anderen Inhalt. Hast du auf zwei Geräten eine angelegt? Dann übernimm die Schlüssel von dem Gerät, dessen Liste veröffentlicht ist.'
+  fi
+}
+
+store() { # name; replaces the file in one step
+  mkdir -p "$HOME_DIR"
+  cat > "$HOME_DIR/$1.new"
+  mv "$HOME_DIR/$1.new" "$HOME_DIR/$1"
+}
+
+seal_of_tag() { # tag; sets SEAL_COMMIT, SEAL_SIGNATURE and creates $TMP/tag-update; fails if the tag has no seal
+  local line version
+  line=$(git tag -l --format='%(contents)' "$1" | tr -d '[:space:]')
+  matches "$line" "ptl-seal:$VERSION_PATTERN:[0-9a-f]{40}:$BASE64" || return 1
+  IFS=: read -r _ version SEAL_COMMIT SEAL_SIGNATURE <<< "$line"
+  [ "v$version" = "$1" ] && [ "$(git rev-parse "$1^{commit}")" = "$SEAL_COMMIT" ] || return 1
+  update_file "$SEAL_COMMIT" > "$TMP/tag-update" && [ "$(value version "$TMP/tag-update")" = "$version" ]
+}
+
+show_line() { # line, workflow file, name of the workflow
+  echo
+  printf '%s\n' "$1"
+  echo
+  if command -v pbcopy >/dev/null; then
+    printf '%s' "$1" | pbcopy
+    say 'The line is in your clipboard. It is not secret.' 'Die Zeile ist in deiner Zwischenablage. Sie ist nicht geheim.'
+  else
+    say 'Copy this line. It is not secret.' 'Kopiere diese Zeile. Sie ist nicht geheim.'
+  fi
+  say "Then paste it here, \"Run workflow\" in \"$3\":" "Füge sie dann hier ein, „Run workflow“ bei „$3“:"
+  echo "$WEB/actions/workflows/$2"
+}
+
+# --- Tasks ------------------------------------------------------------------------------------------------------------
+
+unlock_seal_key() { # sets PASSWORD
+  for _ in 1 2 3; do
+    ask_password 'Password of the seal key:' 'Passwort des Siegelschlüssels:'
+    if [ "$(public_key "$(cat "$HOME_DIR/seal.key")" "$REPLY" || true)" = "$(cat "$HOME_DIR/seal.pub")" ]; then
+      PASSWORD=$REPLY
+      return
+    fi
+    say 'Wrong password.' 'Falsches Passwort.'
+  done
+  die 'Three wrong passwords.' 'Dreimal falsches Passwort.'
+}
+
+read_reserve_key() { # expected public key; sets RESERVE and RESERVE_PASSWORD
+  while :; do
+    paste_line 'Paste the reserve key from your password manager (stays invisible):' 'Füge den Reserveschlüssel aus deinem Passwortmanager ein (bleibt unsichtbar):'
+    if ! matches "$REPLY" "ptl-reserve-key:$BASE64"; then
+      say 'That is not a reserve key. It starts with ptl-reserve-key:' 'Das ist kein Reserveschlüssel. Er beginnt mit ptl-reserve-key:'
+      continue
+    fi
+    RESERVE=${REPLY#ptl-reserve-key:}
+    ask_password 'Password of the reserve key:' 'Passwort des Reserveschlüssels:'
+    RESERVE_PASSWORD=$REPLY
+    if [ "$(public_key "$RESERVE" "$RESERVE_PASSWORD" || true)" = "$1" ]; then
+      if command -v pbcopy >/dev/null; then pbcopy < /dev/null; fi # empties the clipboard
+      return 0
+    fi
+    say 'The password is wrong, or it is a different reserve key.' 'Das Passwort ist falsch, oder es ist ein anderer Reserveschlüssel.'
+  done
+}
+
+create_reserve_key() { # password that is not allowed; sets RESERVE, RESERVE_PASSWORD and RESERVE_PUBLIC
+  local key public
+  say 'The reserve key belongs into your password manager. Its password does NOT, keep that somewhere else.' \
+    'Der Reserveschlüssel gehört in deinen Passwortmanager. Sein Passwort gehört NICHT dorthin, bewahre es woanders auf.'
+  new_password 'reserve key' 'Reserveschlüssel' "$1"
+  key=$(create_key "$REPLY")
+  public=$(public_key "$key" "$REPLY")
+  matches "$public" "$KEY_PATTERN" || die 'The key could not be created.' 'Der Schlüssel ließ sich nicht erzeugen.'
+  printf '\033[?1049h\033[H\033[2J' # on a second screen, so that it does not stay in the scroll history
+  say 'Store this line in your password manager:' 'Lege diese Zeile in deinem Passwortmanager ab:'
+  printf '\nptl-reserve-key:%s\n' "$key"
+  ask 'Done? Press Enter, the line disappears.' 'Erledigt? Drücke Enter, die Zeile verschwindet.'
+  printf '\033[H\033[2J\033[?1049l'
+  say 'Now show that it is stored correctly.' 'Zeige jetzt, dass er richtig abgelegt ist.'
+  read_reserve_key "$public"
+  RESERVE_PUBLIC=$public
+}
+
+create_seal_key() { # password that is not allowed; sets NEW_KEY and NEW_PUBLIC
+  new_password 'seal key' 'Siegelschlüssel' "$1"
+  NEW_KEY=$(create_key "$REPLY")
+  NEW_PUBLIC=$(public_key "$NEW_KEY" "$REPLY")
+  matches "$NEW_PUBLIC" "$KEY_PATTERN" || die 'The key could not be created.' 'Der Schlüssel ließ sich nicht erzeugen.'
+}
+
+finish_list() { # public reserve key, signature of the old reserve key or nothing; signs and shows $TMP/new-list
+  local signature line
+  signature=$(sign "$RESERVE" "$RESERVE_PASSWORD" "$TMP/new-list")
+  RESERVE='' RESERVE_PASSWORD=''
+  is_list "$TMP/new-list" && is_signed "$1" "$signature" "$TMP/new-list" || die 'Signing failed.' 'Das Unterschreiben hat nicht geklappt.'
+  line=ptl-list:$(encode < "$TMP/new-list"):$signature:$1${2:+:$2}
+  printf '%s\n' "$line" | store list-line
+  printf '%s\n' "$1" | store reserve.pub
+  store keys.txt < "$TMP/new-list"
+  show_line "$line" keys.yml 'Key list'
+}
+
+save_seal_key() {
+  printf '%s\n' "$NEW_KEY" | store seal.key
+  printf '%s\n' "$NEW_PUBLIC" | store seal.pub
+}
+
+setup() {
+  title 'Set up' 'Einrichten'
+  [ "$PUBLISHED" = 0 ] || die \
+    'There is already a published key list. Take the keys over from your other computer instead.' \
+    'Es gibt schon eine veröffentlichte Schlüsselliste. Übernimm die Schlüssel stattdessen von deinem anderen Gerät.'
+  say '1 of 3: the seal key. It stays on this computer.' '1 von 3: der Siegelschlüssel. Er bleibt auf diesem Gerät.'
+  create_seal_key ''
+  local seal_password=$REPLY
+  echo
+  say '2 of 3: the reserve key. You only need it if you replace a key.' '2 von 3: der Reserveschlüssel. Du brauchst ihn nur, wenn du einen Schlüssel austauschst.'
+  create_reserve_key "$seal_password"
+  echo
+  say '3 of 3: publish the first key list.' '3 von 3: die erste Schlüsselliste veröffentlichen.'
+  write_list 1 "$NEW_PUBLIC" /dev/null > "$TMP/new-list"
+  save_seal_key
+  finish_list "$RESERVE_PUBLIC" ''
+}
+
+export_device() {
+  title 'Copy the seal key to another device' 'Siegelschlüssel auf ein weiteres Gerät bringen'
+  printf 'ptl-device:%s:%s\n\n' "$(cat "$HOME_DIR/seal.key")" "$(cat "$HOME_DIR/reserve.pub")"
+  say 'Start this program on the other device, choose "Take over keys" and paste this line. It is protected by the password of the seal key, but do not leave it lying around.' \
+    'Starte dieses Programm auf dem anderen Gerät, wähle „Schlüssel übernehmen“ und füge diese Zeile ein. Sie ist mit dem Passwort des Siegelschlüssels geschützt, sollte aber nirgends liegen bleiben.'
+}
+
+import_device() {
+  title 'Take over keys from another device' 'Schlüssel von einem anderen Gerät übernehmen'
+  local key reserve public number=0
+  paste_line 'Paste the line of the other device (stays invisible):' 'Füge die Zeile des anderen Geräts ein (bleibt unsichtbar):'
+  matches "$REPLY" "ptl-device:$BASE64:$KEY_PATTERN" || die 'That is not the line of another device.' 'Das ist nicht die Zeile eines anderen Geräts.'
+  IFS=: read -r _ key reserve <<< "$REPLY"
+  ask_password 'Password of the seal key:' 'Passwort des Siegelschlüssels:'
+  public=$(public_key "$key" "$REPLY" || true)
+  matches "$public" "$KEY_PATTERN" || die 'Wrong password.' 'Falsches Passwort.'
+  if [ "$PUBLISHED" != 0 ]; then
+    is_signed "$reserve" "$(git show main:keys/keys.sig)" "$TMP/list" && is_list "$TMP/list" ||
+      die 'The published key list does not belong to these keys.' 'Die veröffentlichte Schlüsselliste passt nicht zu diesen Schlüsseln.'
+    number=$(value number "$TMP/list")
+    [ "$number" -ge "$(own_number)" ] || die 'The published key list is older than the one on this device.' 'Die veröffentlichte Schlüsselliste ist älter als die auf diesem Gerät.'
+    [ "$(value key "$TMP/list")" = "$public" ] || die \
+      'This seal key is not the valid one. Publish the newest key list first, or use the device with the current key.' \
+      'Dieser Siegelschlüssel ist nicht der gültige. Veröffentliche zuerst die neueste Schlüsselliste, oder nimm das Gerät mit dem aktuellen Schlüssel.'
+    store keys.txt < "$TMP/list"
+  else
+    die 'Publish the key list first, then take over the keys.' 'Veröffentliche zuerst die Schlüsselliste, übernimm danach die Schlüssel.'
+  fi
+  NEW_KEY=$key NEW_PUBLIC=$public
+  save_seal_key
+  printf '%s\n' "$reserve" | store reserve.pub
+  rm -f "$HOME_DIR/list-line" "$HOME_DIR/reserve.old"
+  say 'Done. This device can seal versions now.' 'Fertig. Dieses Gerät kann jetzt Versionen versiegeln.'
+}
+
+seal() {
+  title 'Seal a version' 'Version versiegeln'
+  local commit version last=''
+  current_list
+  [ "$PUBLISHED" -gt 0 ] || die 'Publish the key list first.' 'Veröffentliche zuerst die Schlüsselliste.'
+  [ "$(value key "$TMP/list")" = "$(cat "$HOME_DIR/seal.pub")" ] || die \
+    'The seal key of this device is not the published one. Publish the newest key list, or take the keys over from your other device.' \
+    'Der Siegelschlüssel dieses Geräts ist nicht der veröffentlichte. Veröffentliche die neueste Schlüsselliste, oder übernimm die Schlüssel von deinem anderen Gerät.'
+  commit=$(git rev-parse main)
+  version=$(version_of "$commit") || die 'No valid version found in app.php.' 'In app.php steht keine gültige Version.'
+  if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+    die "Version $version already exists. Set a new version first, see CONTRIBUTING.md." "Version $version gibt es schon. Setze zuerst eine neue Version, siehe CONTRIBUTING.md."
+  fi
+  git show "$commit:CHANGELOG.md" | grep -qF "## $version (" || die "CHANGELOG.md has no heading for $version." "In CHANGELOG.md fehlt die Überschrift für $version."
+  update_file "$commit" > "$TMP/update.txt" || die 'The files of this version cannot be sealed.' 'Die Dateien dieser Version lassen sich nicht versiegeln.'
+
+  say "Version: $version" "Version: $version"
+  git log -1 --format='Commit:  %h, %cd%n         %s' --date=short "$commit" | plain
+  # The last commit sealed here, because tags can be changed by whoever controls the repository.
+  [ -f "$HOME_DIR/sealed" ] && last=$(tail -n 1 "$HOME_DIR/sealed" | cut -d' ' -f2)
+  if [ -n "$last" ] && git merge-base --is-ancestor "$last" "$commit" 2>/dev/null; then
+    echo
+    say 'Changes since the last version sealed on this device:' 'Änderungen seit der letzten auf diesem Gerät versiegelten Version:'
+    git --no-pager log --format='  %h %cd %an: %s' --date=short "$last..$commit" | plain
+    echo
+    git --no-pager diff --stat "$last" "$commit" -- app | plain
+    ask 'Show all changes of the program? [yes/no]' 'Alle Änderungen am Programm zeigen? [ja/nein]'
+    case "$REPLY" in yes | ja) git --no-pager diff "$last" "$commit" -- app | plain ;; esac
+  else
+    [ -z "$last" ] || say 'WARNING: The last sealed commit is no longer part of the history.' 'ACHTUNG: Der zuletzt versiegelte Commit gehört nicht mehr zum Verlauf.'
+    echo
+    say 'Nothing has been sealed on this device yet. The newest commits:' 'Auf diesem Gerät wurde noch nichts versiegelt. Die neuesten Commits:'
+    git --no-pager log -10 --format='  %h %cd %an: %s' --date=short "$commit" | plain
+  fi
+  confirm "Do you know all these changes, and shall $version be sealed?" "Kennst du alle diese Änderungen, und soll $version versiegelt werden?" ||
+    die 'Nothing has been sealed.' 'Es wurde nichts versiegelt.'
+  echo
+  unlock_seal_key
+  local signature
+  signature=$(sign "$(cat "$HOME_DIR/seal.key")" "$PASSWORD" "$TMP/update.txt")
+  PASSWORD=''
+  is_signed "$(cat "$HOME_DIR/seal.pub")" "$signature" "$TMP/update.txt" || die 'Signing failed.' 'Das Unterschreiben hat nicht geklappt.'
+  { cat "$HOME_DIR/sealed" 2>/dev/null || true; echo "$version $commit $(checksum < "$TMP/update.txt")"; } | store sealed
+  show_line "ptl-seal:$version:$commit:$signature" release.yml Release
+}
+
+# Versions sealed with the old key stay installable if their checksum is on the list. Only the newest one matters,
+# because updates always go to the newest version.
+choose_genuine() { # appends to $TMP/extra
+  local tag sum
+  for tag in $(git tag -l 'v*' --sort=-creatordate); do
+    seal_of_tag "$tag" || continue
+    sum=$(checksum < "$TMP/tag-update")
+    if grep -qF " $sum" "$TMP/extra"; then return; fi
+    is_signed "$(value key "$HOME_DIR/keys.txt")" "$SEAL_SIGNATURE" "$TMP/tag-update" || continue
+    echo
+    git --no-pager log -1 --format="$tag, %h, %cd: %s" --date=short "$SEAL_COMMIT" | plain
+    if grep -qF " $sum" "$HOME_DIR/sealed" 2>/dev/null; then
+      say 'You sealed it on this device.' 'Du hast sie auf diesem Gerät versiegelt.'
+    else
+      say 'It was NOT sealed on this device.' 'Sie wurde NICHT auf diesem Gerät versiegelt.'
+    fi
+    if confirm 'Is this version genuine? It stays installable then.' 'Ist diese Version echt? Sie bleibt dann installierbar.'; then
+      printf 'genuine %s %s\n' "${tag#v}" "$sum" >> "$TMP/extra"
+      return
+    fi
+  done
+}
+
+replace_seal_key() { # "emergency" or nothing
+  if [ -n "$1" ]; then
+    title 'Emergency: revoke the seal key' 'Notfall: Siegelschlüssel sperren'
+    say 'Step 1: Secure your GitHub account first. Change the password, sign out all sessions, delete unknown tokens, SSH keys and releases.' \
+      'Schritt 1: Sichere zuerst dein GitHub-Konto. Passwort ändern, alle Sitzungen abmelden, fremde Tokens, SSH-Schlüssel und Releases löschen.'
+    confirm 'Done?' 'Erledigt?' || die 'Come back when this is done. Nothing has been changed.' 'Komm wieder, wenn das erledigt ist. Es wurde nichts geändert.'
+    fetch
+    echo
+    say 'Step 2: Revoke the old key and create a new one.' 'Schritt 2: Alten Schlüssel sperren und einen neuen anlegen.'
+  else
+    title 'Replace the seal key' 'Siegelschlüssel austauschen'
+  fi
+  current_list
+  local old number
+  old=$(value key "$HOME_DIR/keys.txt")
+  number=$(($(own_number) + 1))
+  grep -E '^(revoked|genuine) ' "$HOME_DIR/keys.txt" > "$TMP/extra" || true
+  echo "revoked $(fingerprint "$old")" >> "$TMP/extra"
+  read_reserve_key "$(cat "$HOME_DIR/reserve.pub")"
+  choose_genuine
+  create_seal_key "$RESERVE_PASSWORD"
+  sort -r "$TMP/extra" > "$TMP/sorted"
+  write_list "$number" "$NEW_PUBLIC" "$TMP/sorted" > "$TMP/new-list"
+  echo
+  say 'This changes in the key list:' 'Das ändert sich in der Schlüsselliste:'
+  echo
+  diff "$HOME_DIR/keys.txt" "$TMP/new-list" | grep '^[<>]' || true
+  ask 'The old key becomes worthless for good. Type REVOKE to go on:' 'Der alte Schlüssel wird für immer wertlos. Tippe SPERREN, um fortzufahren:'
+  case "$REPLY" in REVOKE | SPERREN) ;; *) die 'Nothing has been changed.' 'Es wurde nichts geändert.' ;; esac
+  save_seal_key
+  finish_list "$(cat "$HOME_DIR/reserve.pub")" ''
+  echo
+  if [ -n "$1" ]; then
+    say 'Step 3: Check the code in the repository. Then release a clean version with a number higher than any false one.' \
+      'Schritt 3: Prüfe den Code im Repo. Veröffentliche dann eine saubere Version mit höherer Nummer als jede falsche.'
+    say 'Step 4: Publish a security advisory on GitHub. Whoever installed a false version has to delete everything except config.php by FTP, install again and change the FTP password.' \
+      'Schritt 4: Veröffentliche bei GitHub einen Sicherheitshinweis. Wer eine falsche Version installiert hat, muss per FTP alles außer config.php löschen, neu installieren und das FTP-Passwort ändern.'
+  fi
+  say 'Your other devices still have the old key. After publishing, take the keys over there again.' \
+    'Deine anderen Geräte haben noch den alten Schlüssel. Übernimm ihn dort nach dem Veröffentlichen neu.'
+}
+
+replace_reserve_key() {
+  title 'Replace the reserve key' 'Reserveschlüssel austauschen'
+  current_list
+  local handover old old_password number
+  say 'First the old one.' 'Zuerst der alte.'
+  read_reserve_key "$(cat "$HOME_DIR/reserve.pub")"
+  old=$RESERVE old_password=$RESERVE_PASSWORD
+  echo
+  say 'Now the new one.' 'Jetzt der neue.'
+  create_reserve_key "$old_password"
+  handover_text "$RESERVE_PUBLIC" > "$TMP/handover"
+  handover=$(sign "$old" "$old_password" "$TMP/handover")
+  is_signed "$(cat "$HOME_DIR/reserve.pub")" "$handover" "$TMP/handover" || die 'Signing failed.' 'Das Unterschreiben hat nicht geklappt.'
+  number=$(($(own_number) + 1))
+  grep -E '^(revoked|genuine) ' "$HOME_DIR/keys.txt" > "$TMP/extra" || true
+  write_list "$number" "$(value key "$HOME_DIR/keys.txt")" "$TMP/extra" > "$TMP/new-list"
+  confirm "Create key list $number for the new reserve key?" "Schlüsselliste $number für den neuen Reserveschlüssel anlegen?" || die 'Nothing has been changed.' 'Es wurde nichts geändert.'
+  store reserve.old < "$HOME_DIR/reserve.pub"
+  finish_list "$RESERVE_PUBLIC" "$handover"
+  say 'After publishing, take the keys over on your other devices again.' 'Übernimm die Schlüssel nach dem Veröffentlichen auf deinen anderen Geräten neu.'
+}
+
+check_all() {
+  title 'Check everything' 'Alles prüfen'
+  local tag sum bad=0
+  current_list
+  if [ "$PUBLISHED" -lt "$(own_number)" ]; then
+    say "Key list $(own_number) is not published yet, GitHub has $PUBLISHED. If you have published it, somebody is holding it back." \
+      "Schlüsselliste $(own_number) ist noch nicht veröffentlicht, bei GitHub liegt $PUBLISHED. Hast du sie veröffentlicht, hält sie jemand zurück."
+    [ ! -f "$HOME_DIR/list-line" ] || show_line "$(cat "$HOME_DIR/list-line")" keys.yml 'Key list'
+    return
+  fi
+  say "Key list $PUBLISHED: genuine" "Schlüsselliste $PUBLISHED: echt"
+  if [ "$(value key "$TMP/list")" = "$(cat "$HOME_DIR/seal.pub")" ]; then
+    say 'Seal key of this device: valid' 'Siegelschlüssel dieses Geräts: gültig'
+  else
+    say 'Seal key of this device: REPLACED, take it over from your other device' 'Siegelschlüssel dieses Geräts: ERSETZT, übernimm ihn von deinem anderen Gerät'
+  fi
+  for tag in $(git tag -l 'v*' --sort=-creatordate); do
+    printf '%s: ' "$tag"
+    if ! seal_of_tag "$tag"; then
+      say 'no valid seal' 'kein gültiges Siegel'
+      bad=1
+      continue
+    fi
+    sum=$(checksum < "$TMP/tag-update")
+    if is_signed "$(value key "$TMP/list")" "$SEAL_SIGNATURE" "$TMP/tag-update"; then
+      say 'genuine' 'echt'
+    elif grep -qxF "genuine ${tag#v} $sum" "$TMP/list"; then
+      say 'genuine, on the key list' 'echt, steht auf der Schlüsselliste'
+    else
+      say 'sealed with a key that is not valid any more' 'mit einem Schlüssel versiegelt, der nicht mehr gilt'
+      bad=1
+    fi
+  done
+  [ $bad = 0 ] || { echo; say 'The updater installs none of the versions without a valid seal.' 'Versionen ohne gültiges Siegel installiert der Updater nicht.'; }
+}
+
+menu() {
+  local here
+  here=$(cd "$(dirname "$0")" && pwd)
+  if git -C "$here" rev-parse --git-dir >/dev/null 2>&1; then
+    die "Please start a copy outside the repository, so that nobody can change this program through the repository:
+  mkdir -p ~/.local/bin && cp $here/ptl-keys ~/.local/bin/ && ~/.local/bin/ptl-keys" \
+      "Bitte starte eine Kopie außerhalb des Repos, damit niemand dieses Programm über das Repo verändern kann:
+  mkdir -p ~/.local/bin && cp $here/ptl-keys ~/.local/bin/ && ~/.local/bin/ptl-keys"
+  fi
+  title 'Pass the List: keys' 'Pass the List: Schlüssel'
+  say 'Reading the repository ...' 'Lese das Repo ...'
+  fetch
+  if [ ! -f "$HOME_DIR/seal.key" ] || [ ! -f "$HOME_DIR/keys.txt" ]; then
+    echo
+    say '1  Set up for the first time' '1  Zum ersten Mal einrichten'
+    say '2  Take over keys from another device' '2  Schlüssel von einem anderen Gerät übernehmen'
+    ask 'Your choice:' 'Deine Wahl:'
+    case "$REPLY" in 1) setup ;; 2) import_device ;; *) exit 0 ;; esac
+    return
+  fi
+  say "Key list: $(own_number) on this device, $PUBLISHED on GitHub" "Schlüsselliste: $(own_number) auf diesem Gerät, $PUBLISHED bei GitHub"
+  [ "$PUBLISHED" != -1 ] || say 'WARNING: the list on GitHub is not signed with your reserve key.' 'ACHTUNG: Die Liste bei GitHub trägt nicht die Unterschrift deines Reserveschlüssels.'
+  echo
+  say '1  Seal a version' '1  Version versiegeln'
+  say '2  Check everything' '2  Alles prüfen'
+  say '3  Copy the seal key to another device' '3  Siegelschlüssel auf ein weiteres Gerät bringen'
+  say '4  Take over keys from another device' '4  Schlüssel von einem anderen Gerät übernehmen'
+  say '5  Replace the seal key' '5  Siegelschlüssel austauschen'
+  say '6  Replace the reserve key' '6  Reserveschlüssel austauschen'
+  say '7  Emergency: revoke the seal key' '7  Notfall: Siegelschlüssel sperren'
+  ask 'Your choice:' 'Deine Wahl:'
+  case "$REPLY" in
+    1) seal ;;
+    2) check_all ;;
+    3) export_device ;;
+    4) import_device ;;
+    5) replace_seal_key '' ;;
+    6) replace_reserve_key ;;
+    7) replace_seal_key emergency ;;
+  esac
+}
+
+# --- Commands for the workflows, in the folder of the repository -------------------------------------------------------
+
+fail() { echo "$1" >&2; exit 1; }
+
+publish_list() { # line; checks it and writes the folder keys
+  local line text signature reserve handover old
+  line=$(printf '%s' "$1" | tr -d '[:space:]')
+  matches "$line" "ptl-list:$BASE64:$BASE64:$KEY_PATTERN(:$BASE64)?" || fail 'This is not a line for the key list.'
+  IFS=: read -r _ text signature reserve handover <<< "$line"
+  printf '%s' "$text" | decode > "$TMP/list"
+  is_list "$TMP/list" || fail 'The key list is damaged.'
+  is_signed "$reserve" "$signature" "$TMP/list" || fail 'The signature of the key list is wrong.'
+  if [ -f keys/reserve.pub ]; then
+    old=$(cat keys/reserve.pub)
+    if [ "$old" != "$reserve" ]; then
+      handover_text "$reserve" > "$TMP/handover"
+      is_signed "$old" "${handover:-}" "$TMP/handover" || fail 'The new reserve key is not signed with the old one.'
+      echo "$reserve $handover" >> keys/handover.txt
+    fi
+    [ "$(value number "$TMP/list")" -gt "$(value number keys/keys.txt)" ] || fail 'There is already a key list with this number or a higher one.'
+  fi
+  mkdir -p keys
+  cp "$TMP/list" keys/keys.txt
+  echo "$signature" > keys/keys.sig
+  echo "$reserve" > keys/reserve.pub
+  chmod 644 keys/*
+  echo "Key list $(value number keys/keys.txt)"
+}
+
+check_seal() { # line, folder; writes update.txt, update.sig and the line there, prints version and commit
+  local line version commit signature
+  line=$(printf '%s' "$1" | tr -d '[:space:]')
+  matches "$line" "ptl-seal:$VERSION_PATTERN:[0-9a-f]{40}:$BASE64" || fail 'This is not a line for a release.'
+  IFS=: read -r _ version commit signature <<< "$line"
+  [ -f keys/keys.txt ] || fail 'There is no key list yet. Run the workflow "Key list" first.'
+  is_signed "$(cat keys/reserve.pub)" "$(cat keys/keys.sig)" keys/keys.txt && is_list keys/keys.txt || fail 'The key list in the repository is damaged.'
+  git merge-base --is-ancestor "$commit" HEAD 2>/dev/null || fail 'The sealed commit is not on the branch main.'
+  mkdir -p "$2"
+  update_file "$commit" > "$2/update.txt" || fail 'The files of this version cannot be sealed.'
+  [ "$(value version "$2/update.txt")" = "$version" ] || fail 'The commit contains a different version.'
+  git show "$commit:CHANGELOG.md" | grep -qF "## $version (" || fail 'The changelog has no heading for this version.'
+  is_signed "$(value key keys/keys.txt)" "$signature" "$2/update.txt" || fail 'The seal is wrong, or it was made with a key that is not valid any more.'
+  echo "$signature" > "$2/update.sig"
+  echo "$line" > "$2/seal"
+  echo "version=$version"
+  echo "commit=$commit"
+}
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"; [ ! -t 0 ] || stty echo' EXIT
+trap 'exit 130' INT TERM
+find_openssl
+case "${1:-}" in
+  '') menu ;;
+  publish-list) publish_list "${2:?}" ;;
+  check-seal) check_seal "${2:?}" "${3:?}" ;;
+  *) fail 'Start this program without arguments.' ;;
+esac

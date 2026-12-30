@@ -1,0 +1,252 @@
+// Plays through the life of the keys with tools/ptl-keys: a repository with an "origin", a computer that seals versions,
+// a second one, and the commands of the workflows. Needs OpenSSL 3.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+
+const dir = mkdtempSync(join(tmpdir(), 'pass-the-list-keys-'));
+const [origin, repo, tool] = [join(dir, 'origin'), join(dir, 'repo'), join(dir, 'bin/ptl-keys')];
+const SEAL = 'seal password 1234';
+const RESERVE = 'reserve password 1234';
+const env = {
+  ...process.env, PTL_REPO: origin, PTL_LANGUAGE: 'en', GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_AUTHOR_NAME: 'Jo', GIT_AUTHOR_EMAIL: 'jo@example.org', GIT_COMMITTER_NAME: 'Jo', GIT_COMMITTER_EMAIL: 'jo@example.org',
+  PATH: `${join(dir, 'fake')}:${process.env.PATH}`,
+};
+const git = (...args) => execFileSync('git', args, { cwd: repo, env, encoding: 'utf8' }).trim();
+const push = (message) => { git('add', '-A'); git('commit', '-qm', message); git('push', '-q', 'origin', 'main'); };
+const workflow = (...args) => spawnSync('tools/ptl-keys', args, { cwd: repo, env, encoding: 'utf8' });
+const found = (text, start) => text.match(new RegExp(`${start}:\\S+`, 'g')).at(-1);
+
+/** Starts the program and answers its questions in order. An answer can be a function of the output so far. */
+const run = (device, steps, language = 'en') => new Promise((done, failed) => {
+  const program = spawn(tool, { env: { ...env, PTL_HOME: join(dir, device), PTL_LANGUAGE: language } });
+  let output = '', seen = 0;
+  const waiting = [...steps];
+  const timer = setTimeout(() => { program.kill(); failed(new Error(`Waiting for "${waiting[0]?.[0]}" after:\n${output}`)); }, 40000);
+  const read = (data) => {
+    output += data;
+    while (waiting.length && output.indexOf(waiting[0][0], seen) >= 0) {
+      const [question, answer] = waiting.shift();
+      seen = output.indexOf(question, seen) + question.length;
+      program.stdin.write(`${typeof answer === 'function' ? answer(output) : answer}\n`);
+    }
+  };
+  program.stdout.on('data', read);
+  program.stderr.on('data', read);
+  program.on('close', (code) => {
+    clearTimeout(timer);
+    waiting.length ? failed(new Error(`Never asked "${waiting[0][0]}":\n${output}`)) : done({ code, output });
+  });
+});
+
+const version = (number, text) => {
+  const file = join(repo, 'app/versions/dev/src/app.php');
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/const VERSION = '.*'/, `const VERSION = '${number}'`));
+  writeFileSync(join(repo, 'CHANGELOG.md'), `# Changelog\n\n## ${number} (2027-01-31)\n\n- ${text}\n`);
+  push(text);
+};
+const seal = async (device, password = SEAL) => found((await run(device, [
+  ['Your choice', '1'], ...(existsSync(join(dir, device, 'sealed')) ? [['Show all changes', 'no']] : []), ['shall', 'yes'], ['Password of the seal key', password],
+])).output, 'ptl-seal');
+const release = (line) => {
+  const answer = workflow('check-seal', line, join(dir, 'sealed'));
+  assert.equal(answer.status, 0, answer.stderr);
+  git('tag', '-a', `v${line.split(':')[1]}`, '-F', join(dir, 'sealed/seal'), line.split(':')[2]);
+  git('push', '-q', '--tags');
+};
+const publishList = (line) => {
+  const answer = workflow('publish-list', line);
+  assert.equal(answer.status, 0, answer.stderr);
+  push(answer.stdout.trim());
+};
+const refused = (answer, reason) => {
+  assert.notEqual(answer.status ?? answer.code, 0);
+  assert.match(answer.stderr ?? answer.output, reason);
+};
+const check = async (device) => (await run(device, [['Your choice', '2']])).output;
+let reserveKey, firstList, firstSeal;
+
+before(() => {
+  for (const name of ['repo', 'bin', 'fake']) mkdirSync(join(dir, name));
+  cpSync('app', join(repo, 'app'), { recursive: true, filter: (path) => !/\/data\/.|config\.php$/.test(path) });
+  cpSync('tools', join(repo, 'tools'), { recursive: true });
+  cpSync('tools/ptl-keys', tool);
+  if (process.platform === 'darwin') { // leaves the real clipboard alone, Linux has no such program
+    writeFileSync(join(dir, 'fake/pbcopy'), '#!/bin/sh\ncat >/dev/null\n');
+    chmodSync(join(dir, 'fake/pbcopy'), 0o755);
+  }
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin], { env });
+  git('init', '-q', '-b', 'main');
+  git('remote', 'add', 'origin', origin);
+  version('1.0.0', 'First version');
+});
+after(() => rmSync(dir, { recursive: true }));
+
+test('does not run from the repository', () => {
+  refused(spawnSync('tools/ptl-keys', { cwd: repo, env, encoding: 'utf8' }), /outside the repository/);
+});
+
+test('sets up both keys and publishes the first list', async () => {
+  const { output } = await run('mac', [
+    ['Your choice', '1'],
+    ['New password', 'too short'],
+    ['New password', SEAL], ['Once more', 'something different'],
+    ['New password', SEAL], ['Once more', SEAL],
+    ['New password', SEAL], // the reserve key needs another one
+    ['New password', RESERVE], ['Once more', RESERVE],
+    ['Done?', (text) => { reserveKey = found(text, 'ptl-reserve-key'); return ''; }],
+    ['Paste the reserve key', 'nonsense'],
+    ['Paste the reserve key', () => reserveKey], ['Password of the reserve key', SEAL],
+    ['Paste the reserve key', () => reserveKey], ['Password of the reserve key', RESERVE],
+  ]);
+  assert.match(output, /at least 16/);
+  assert.match(output, /passwords are different/);
+  assert.match(output, /different password for each key/);
+  firstList = found(output, 'ptl-list');
+
+  refused(workflow('check-seal', `ptl-seal:1.0.0:${git('rev-parse', 'main')}:AAAA`, join(dir, 'sealed')), /no key list/);
+  publishList(firstList);
+  assert.equal(git('ls-files', 'keys'), 'keys/keys.sig\nkeys/keys.txt\nkeys/reserve.pub');
+});
+
+test('never stores the reserve key or an open key', () => {
+  for (const name of readdirSync(join(dir, 'mac'))) {
+    const content = readFileSync(join(dir, 'mac', name), 'utf8');
+    assert.ok(!content.includes(reserveKey.split(':')[1]), name);
+    assert.doesNotMatch(content, /PRIVATE KEY/);
+  }
+  const key = Buffer.from(readFileSync(join(dir, 'mac/seal.key'), 'utf8'), 'base64');
+  assert.ok(key.includes(Buffer.from('2a864886f70d01050d', 'hex')), 'encrypted with PBES2');
+});
+
+test('refuses the same list again and a list of somebody else', async () => {
+  refused(workflow('publish-list', firstList), /already a key list/);
+  const theirs = 'their own password 1';
+  let key;
+  mkdirSync(join(dir, 'empty'));
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', join(dir, 'empty')], { env });
+  git('push', '-q', join(dir, 'empty'), `${git('rev-list', '--max-parents=0', 'main')}:refs/heads/main`);
+  env.PTL_REPO = join(dir, 'empty');
+  const { output } = await run('thief', [
+    ['Your choice', '1'], ['New password', SEAL], ['Once more', SEAL], ['New password', theirs], ['Once more', theirs],
+    ['Done?', (text) => { key = found(text, 'ptl-reserve-key'); return ''; }], ['Paste', () => key], ['Password of', theirs],
+  ]).finally(() => { env.PTL_REPO = origin; });
+  const line = found(output, 'ptl-list');
+  refused(workflow('publish-list', line), /not signed with the old one/);
+  refused(workflow('publish-list', `${line}:AAAA`), /not signed with the old one/);
+  assert.equal(git('status', '--porcelain'), '');
+});
+
+test('seals a version', async () => {
+  firstSeal = await seal('mac');
+  release(firstSeal);
+  const update = readFileSync(join(dir, 'sealed/update.txt'), 'utf8');
+  assert.match(update, /^pass-the-list update 1\nversion 1\.0\.0\ncommit [0-9a-f]{40}\n/);
+  assert.equal(update.match(/^entry /gm).length, 4);
+  assert.equal(update.match(/^file /gm).length, git('ls-files', 'app/versions/dev').split('\n').length);
+  assert.match(await check('mac'), /Key list 1: genuine\n.*: valid\nv1\.0\.0: genuine\n/);
+  refused(await run('mac', [['Your choice', '1']]), /already exists/);
+});
+
+test('refuses a wrong password and an answer other than yes', async () => {
+  version('1.1.0', 'Second \u001b[2Kversion');
+  const wrong = await run('mac', [['Your choice', '1'], ['Show all', 'yes'], ['shall', 'yes'], ...Array(3).fill(['Password of', RESERVE])]);
+  refused(wrong, /Three wrong passwords/);
+  assert.match(wrong.output, /\+const VERSION = '1\.1\.0'/);
+  assert.ok(!wrong.output.includes('\u001b'), 'texts cannot control the terminal');
+  const no = await run('mac', [['Your choice', '1'], ['Show all', 'no'], ['shall', '']]);
+  refused(no, /Nothing has been sealed/);
+  assert.ok(!no.output.includes('ptl-seal'));
+});
+
+test('refuses changed releases', async () => {
+  const line = await seal('mac');
+  const [, number, commit, signature] = line.split(':');
+  const to = join(dir, 'sealed');
+  refused(workflow('check-seal', firstSeal.replace(/[^:]*$/, signature), to), /seal is wrong/);
+  refused(workflow('check-seal', `ptl-seal:9.0.0:${commit}:${signature}`, to), /different version/);
+  refused(workflow('check-seal', `ptl-seal:${number};id:${commit}:${signature}`, to), /not a line/);
+
+  writeFileSync(join(repo, 'app/versions/dev/src/auth.php'), '<?php // changed');
+  push('Changed later');
+  refused(workflow('check-seal', `ptl-seal:${number}:${git('rev-parse', 'main')}:${signature}`, to), /seal is wrong/);
+
+  git('checkout', '-q', '-b', 'other');
+  git('commit', '-q', '--allow-empty', '-m', 'Not on main');
+  const other = git('rev-parse', 'HEAD');
+  git('checkout', '-q', 'main');
+  refused(workflow('check-seal', `ptl-seal:${number}:${other}:${signature}`, to), /not on the branch main/);
+
+  release(line); // the sealed commit itself is still fine, although main has moved on
+});
+
+test('brings the seal key to another device', async () => {
+  const line = found((await run('mac', [['Your choice', '3']])).output, 'ptl-device');
+  refused(await run('linux', [['Your choice', '2'], ['Paste the line', line], ['Password of', RESERVE]]), /Wrong password/);
+  assert.ok(!existsSync(join(dir, 'linux')));
+  const half = line.length / 2;
+  await run('linux', [['Your choice', '2'], ['Paste the line', `${line.slice(0, half)}\n${line.slice(half)}`], ['Password of', SEAL]]);
+  version('1.2.0', 'Third version');
+  release(await seal('linux'));
+  assert.match(await check('mac'), /v1\.2\.0: genuine\nv1\.1\.0: genuine\nv1\.0\.0: genuine/);
+});
+
+const NEW_SEAL = 'the new seal password';
+test('revokes the seal key and keeps the newest genuine version', async () => {
+  version('1.3.0', 'Sealed with the stolen key');
+  const stolen = await seal('linux');
+  const { output } = await run('mac', [
+    ['Your choice', '7'], ['Done?', 'yes'], ['Paste the reserve key', reserveKey], ['Password of', RESERVE],
+    ['Is this version genuine', 'yes'], ['New password', NEW_SEAL], ['Once more', NEW_SEAL], ['Type REVOKE', 'REVOKE'],
+  ]);
+  assert.match(output, /NOT sealed on this device/);
+  assert.match(await check('mac'), /Key list 2 is not published yet/);
+  refused(await run('mac', [['Your choice', '1']]), /not the published one/);
+  publishList(found(output, 'ptl-list'));
+
+  refused(workflow('check-seal', stolen, join(dir, 'sealed')), /not valid any more/);
+  assert.match(await check('mac'), /: valid\nv1\.2\.0: genuine, on the key list\nv1\.1\.0: sealed with a key that is not valid/);
+  assert.match(await check('linux'), /REPLACED/);
+  refused(await run('linux', [['Your choice', '1']]), /not the published one/);
+  release(await seal('mac', NEW_SEAL));
+  refused(workflow('publish-list', firstList), /already a key list/);
+});
+
+test('replaces the reserve key', async () => {
+  const password = 'the new reserve password';
+  let key;
+  const { output } = await run('mac', [
+    ['Your choice', '6'], ['Paste', reserveKey], ['Password of', RESERVE],
+    ['New password', password], ['Once more', password], ['Done?', (text) => { key = found(text, 'ptl-reserve-key'); return ''; }],
+    ['Paste', () => key], ['Password of', password], ['Create key list 3', 'yes'],
+  ]);
+  assert.match(await check('mac'), /Key list 3 is not published yet/);
+  publishList(found(output, 'ptl-list'));
+  assert.match(await check('mac'), /Key list 3: genuine\n.*: valid\nv1\.3\.0: genuine\nv1\.2\.0: genuine, on the key list/);
+  assert.equal(git('ls-files', 'keys/handover.txt'), 'keys/handover.txt');
+  refused(await run('linux', [['Your choice', '2']]), /not signed with your reserve key/);
+
+  const line = found((await run('mac', [['Your choice', '3']])).output, 'ptl-device');
+  await run('linux', [['Your choice', '4'], ['Paste the line', line], ['Password of', NEW_SEAL]]);
+  assert.match(await check('linux'), /Key list 3: genuine\n.*: valid/);
+});
+
+test('notices a list that was changed or taken back', async () => {
+  const list = join(repo, 'keys/keys.txt');
+  const content = readFileSync(list, 'utf8');
+  writeFileSync(list, content.replace('number 3', 'number 4'));
+  push('Changed list');
+  refused(await run('mac', [['Your choice', '2']]), /not signed with your reserve key/);
+  writeFileSync(list, content);
+  push('Restored');
+  assert.match(await check('mac'), /Key list 3: genuine/);
+});
+
+test('speaks German', async () => {
+  const { output } = await run('mac', [['Deine Wahl', '2']], 'de_DE.UTF-8');
+  assert.match(output, /Schlüsselliste 3: echt/);
+});

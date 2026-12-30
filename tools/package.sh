@@ -13,10 +13,3 @@ cp -r "$root/app" "$target"
 rm -f "$target/config.php" "$target"/data/*.php # from trying it out locally
 mv "$target/versions/dev" "$target/versions/$version"
 echo "$version" > "$target/current.txt"
-cp "$root"/{LICENSE,CHANGELOG.md,openapi.yaml} "$target/"
-# These files and pictures are not part of the package.
-for readme in README.md README.de.md; do
-  sed -e 's#](CONTRIBUTING\.md)#](https://github.com/hollesse/pass-the-list/blob/main/CONTRIBUTING.md)#g' \
-    -e 's#](SECURITY\.md)#](https://github.com/hollesse/pass-the-list/blob/main/SECURITY.md)#g' \
-    -e 's#src="website/#src="https://hollesse.github.io/pass-the-list/#g' "$root/$readme" > "$target/$readme"
-done
