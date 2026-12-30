@@ -9,7 +9,7 @@ set_exception_handler(function (Throwable $e): void {
     sendMessage(500, text('broken'), text('brokenText'), '../');
 });
 
-const PROJECT_URL = 'https://hollesse.github.io/bring-import/';
+const PROJECT_URL = 'https://hollesse.github.io/pass-the-list/';
 
 const TEXTS = [
     'en' => [
@@ -17,8 +17,8 @@ const TEXTS = [
         'add' => 'Add to Bring!',
         'share' => 'Share', 'linkCopied' => 'Link copied', 'hint' => 'In Bring! you can deselect what you already have.',
         'gone' => 'This list is no longer available', 'goneText' => 'Lists are only kept for a short time. Please ask the person who sent you the link.',
-        'made' => 'Made with Bring Import', 'madeText' => 'Bring Import turns any shopping list into a page like this one, which you can share and add to the Bring! shopping app. It is free, open source and runs on your own web hosting.',
-        'more' => 'Discover Bring Import',
+        'made' => 'Made with Pass the List', 'madeText' => 'Pass the List turns any shopping list into a page like this one, which you can share and add to the Bring! shopping app. It is free, open source and runs on your own web hosting.',
+        'more' => 'Discover Pass the List',
         'delete' => 'Delete', 'cancel' => 'Cancel', 'admin' => 'Admin', 'menu' => 'Menu', 'signOut' => 'Sign out', 'settings' => 'Settings',
         'lists' => 'Lists', 'noLists' => 'No lists right now. Create one, or let an app send it to the API.',
         'newList' => 'New list', 'edit' => 'Edit list', 'change' => 'Edit', 'save' => 'Save', 'title' => 'Name', 'titleExample' => 'Barbecue on Saturday',
@@ -58,8 +58,8 @@ const TEXTS = [
         'add' => 'Zu Bring! hinzufügen',
         'share' => 'Teilen', 'linkCopied' => 'Link kopiert', 'hint' => 'In Bring! kannst du abwählen, was du schon hast.',
         'gone' => 'Diese Liste gibt es nicht mehr', 'goneText' => 'Listen werden nur kurz aufbewahrt. Frag am besten die Person, die dir den Link geschickt hat.',
-        'made' => 'Erstellt mit Bring Import', 'madeText' => 'Bring Import macht aus jeder Einkaufsliste eine Seite wie diese, zum Teilen und Übernehmen in die Einkaufs-App Bring!. Kostenlos, Open Source und auf deinem eigenen Webspace.',
-        'more' => 'Bring Import kennenlernen',
+        'made' => 'Erstellt mit Pass the List', 'madeText' => 'Pass the List macht aus jeder Einkaufsliste eine Seite wie diese, zum Teilen und Übernehmen in die Einkaufs-App Bring!. Kostenlos, Open Source und auf deinem eigenen Webspace.',
+        'more' => 'Pass the List kennenlernen',
         'delete' => 'Löschen', 'cancel' => 'Abbrechen', 'admin' => 'Verwaltung', 'menu' => 'Menü', 'signOut' => 'Abmelden', 'settings' => 'Einstellungen',
         'lists' => 'Listen', 'noLists' => 'Gerade keine Listen. Lege eine an oder lass sie von einer App an die API senden.',
         'newList' => 'Neue Liste', 'edit' => 'Liste bearbeiten', 'change' => 'Bearbeiten', 'save' => 'Speichern', 'title' => 'Name', 'titleExample' => 'Grillen am Samstag',
@@ -109,7 +109,7 @@ const MENU_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><pat
 function language(?string $set = null): string
 {
     static $language = null;
-    $chosen = $_COOKIE['bring-import-language'] ?? null;
+    $chosen = $_COOKIE['pass-the-list-language'] ?? null;
     return $language = $set ?? $language
         ?? (in_array($chosen, LANGUAGES, true) ? $chosen : preferredLanguage($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? ''));
 }
@@ -222,5 +222,5 @@ function projectUrl(): string
 function brand(string $root): string
 {
     $url = projectUrl();
-    return "<a class=\"brand\" href=\"$url\"><img src=\"{$root}assets/logo.svg\" alt=\"\" width=\"40\" height=\"40\">Bring Import</a>";
+    return "<a class=\"brand\" href=\"$url\"><img src=\"{$root}assets/logo.svg\" alt=\"\" width=\"40\" height=\"40\">Pass the List</a>";
 }

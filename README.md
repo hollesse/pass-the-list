@@ -1,14 +1,14 @@
-<p align="center"><img src="website/logo.svg" width="112" alt="Bring Import logo"></p>
-<h1 align="center">Bring Import</h1>
+<p align="center"><img src="website/logo.svg" width="112" alt="Pass the List logo"></p>
+<h1 align="center">Pass the List</h1>
 <p align="center">Share shopping lists that others can add to <a href="https://www.getbring.com">Bring!</a> with one tap.</p>
 <p align="center">
-  <a href="https://github.com/hollesse/bring-import/actions/workflows/ci.yml"><img src="https://github.com/hollesse/bring-import/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/hollesse/pass-the-list/actions/workflows/ci.yml"><img src="https://github.com/hollesse/pass-the-list/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-175c3c" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/PHP-8.1%2B-175c3c" alt="PHP 8.1 or newer">
 </p>
-<p align="center"><a href="https://hollesse.github.io/bring-import/">Website</a> · <a href="openapi.yaml">API description</a> · <a href="README.de.md">Deutsch</a></p>
+<p align="center"><a href="https://hollesse.github.io/pass-the-list/">Website</a> · <a href="openapi.yaml">API description</a> · <a href="README.de.md">Deutsch</a></p>
 
-In Bring! you share a whole list with fixed people. Bring Import is for everything else: put a list together, send
+In Bring! you share a whole list with fixed people. Pass the List is for everything else: put a list together, send
 the link to anybody, and they add it to their own Bring! list. People without Bring! can simply read the page.
 
 Apps and scripts can create lists too, through a small API.
@@ -25,11 +25,11 @@ Apps and scripts can create lists too, through a small API.
 
 You need public web hosting with HTTPS and PHP 8.1 or newer.
 
-1. Download `bring-import-v….zip` from the [latest release](https://github.com/hollesse/bring-import/releases/latest),
+1. Download `pass-the-list-v….zip` from the [latest release](https://github.com/hollesse/pass-the-list/releases),
    not “Source code”, and unpack it.
-2. Upload the folder `bring-import` to your web hosting, including the hidden `.htaccess` files.
+2. Upload the folder `pass-the-list` to your web hosting, including the hidden `.htaccess` files.
 3. PHP must be able to write to the `data` folder. Usually it can. If not, the next step tells you.
-4. Open `https://example.org/bring-import/admin/` and create your admin account. The setup code it asks for is in
+4. Open `https://example.org/pass-the-list/admin/` and create your admin account. The setup code it asks for is in
    the file `data/setup-code.php` on your web hosting. It proves that the installation is yours.
 5. Choose “New list”, or create an API token for your app. The token is shown only once.
 
@@ -100,7 +100,7 @@ When you edit a list, its link stays the same, and you can extend it. Changes do
 Replace the address and `TOKEN` with your own. The example is for the command line of macOS and Linux.
 
 ```sh
-curl https://example.org/bring-import/api/lists.php \
+curl https://example.org/pass-the-list/api/lists.php \
   -H 'Authorization: Bearer TOKEN' \
   -H 'Content-Type: application/json' \
   -d '{
@@ -133,7 +133,7 @@ If an item appears more than once, equal units are added up, in singular and plu
 
 Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yaml).
 
-**Compatibility:** within a major version, existing fields and addresses keep working. New optional fields may be
+**Compatibility:** from version 1.0.0 on, within a major version, existing fields and addresses keep working. New optional fields may be
 added to requests and responses, so please ignore response fields that you do not know. Unknown request fields are
 rejected, so that typing errors do not go unnoticed. New languages and units may be added, and the wording of merged
 entries and error messages may change. To handle errors, use the status and `errors[].pointer`.
@@ -159,7 +159,7 @@ into a list. When a list is imported, the Bring! server reads its page.
 
 ## Privacy
 
-If you run Bring Import, you are responsible for it. This is what it stores or logs:
+If you run Pass the List, you are responsible for it. This is what it stores or logs:
 
 - cookies for signing in to the admin page and for its language, visitors of lists get none
 - after a failed sign-in, a hash of the IP address in `data/attempts-….php`, deleted at one of the next attempts, and
@@ -177,5 +177,5 @@ issues as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE). Bring Import is an independent project and is not affiliated with or endorsed by Bring!.
+[MIT](LICENSE). Pass the List is an independent project and is not affiliated with or endorsed by Bring!.
 Bring! is a trademark of its owner.

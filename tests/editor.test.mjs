@@ -11,7 +11,7 @@ const { chromium } = createRequire(join(process.cwd(), 'package.json'))('playwri
 const PHP = process.env.PHP ?? 'php';
 const PORT = process.env.PORT ?? '8765';
 const ADMIN = `http://127.0.0.1:${PORT}/admin/`;
-const dir = mkdtempSync(join(tmpdir(), 'bring-import-'));
+const dir = mkdtempSync(join(tmpdir(), 'pass-the-list-'));
 const data = (start) => readdirSync(join(dir, 'data')).filter((name) => name.startsWith(start)).map((name) => join(dir, 'data', name));
 const stored = () => data('list-').map((file) => JSON.parse(readFileSync(file, 'utf8').split('\n')[1]));
 let server, browser, context, page, dialogs;

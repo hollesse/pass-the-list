@@ -11,7 +11,7 @@ if (!isSafeConnection()) {
     problem(403, 'HTTPS required', 'If a proxy handles HTTPS, set baseUrl in config.php.');
 }
 if (!hasValidToken()) {
-    header('WWW-Authenticate: Bearer realm="Bring Import"');
+    header('WWW-Authenticate: Bearer realm="Pass the List"');
     problem(401, 'Valid token required', 'Create a token on the admin page and send it as "Authorization: Bearer TOKEN".');
 }
 

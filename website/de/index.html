@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bring Import</title>
+<title>Pass the List: Einkaufslisten für Bring! teilen</title>
 <meta name="description" content="Teile Einkaufslisten, die andere mit einem Fingertipp in die Einkaufs-App Bring! übernehmen. Open Source, auf deinem eigenen Webspace.">
-<link rel="canonical" href="https://hollesse.github.io/bring-import/de/">
-<link rel="alternate" hreflang="en" href="https://hollesse.github.io/bring-import/">
-<link rel="alternate" hreflang="de" href="https://hollesse.github.io/bring-import/de/">
-<link rel="alternate" hreflang="x-default" href="https://hollesse.github.io/bring-import/">
+<link rel="canonical" href="https://hollesse.github.io/pass-the-list/de/">
+<link rel="alternate" hreflang="en" href="https://hollesse.github.io/pass-the-list/">
+<link rel="alternate" hreflang="de" href="https://hollesse.github.io/pass-the-list/de/">
+<link rel="alternate" hreflang="x-default" href="https://hollesse.github.io/pass-the-list/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Bring Import">
+<meta property="og:title" content="Pass the List">
 <meta property="og:description" content="Teile Einkaufslisten, die andere mit einem Fingertipp in die Einkaufs-App Bring! übernehmen. Open Source, auf deinem eigenen Webspace.">
-<meta property="og:url" content="https://hollesse.github.io/bring-import/de/">
-<meta property="og:image" content="https://hollesse.github.io/bring-import/social.png">
+<meta property="og:url" content="https://hollesse.github.io/pass-the-list/de/">
+<meta property="og:image" content="https://hollesse.github.io/pass-the-list/social.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../ds.css">
@@ -21,15 +21,15 @@
 <body>
 <header class="band sun">
   <nav class="nav" aria-label="Hauptnavigation">
-    <a class="brand" href="./"><img src="../logo.svg" alt="" width="40" height="40">Bring Import</a>
-    <a href="#how">So geht’s</a><a href="#features">Funktionen</a><a href="#installation">Installation</a><a href="https://github.com/hollesse/bring-import">GitHub</a>
+    <a class="brand" href="./"><img src="../logo.svg" alt="" width="40" height="40">Pass the List</a>
+    <a href="#how">So geht’s</a><a href="#features">Funktionen</a><a href="#installation">Installation</a><a href="https://github.com/hollesse/pass-the-list">GitHub</a>
     <details class="lang"><summary aria-label="Sprache: de"><img src="../flag-de.svg" alt="" width="21" height="14">de</summary><div><a href="../" lang="en" hreflang="en" aria-label="English"><img src="../flag-en.svg" alt="" width="21" height="14">en</a><a href="./" lang="de" hreflang="de" aria-label="Deutsch" aria-current="page"><img src="../flag-de.svg" alt="" width="21" height="14">de</a></div></details>
   </nav>
   <div class="split">
     <div class="stack">
       <h1>Teile Einkaufslisten für Bring!</h1>
       <p class="lead">Stelle eine Liste zusammen und schicke den Link. Andere übernehmen sie mit einem Fingertipp in ihr eigenes Bring!, auch wenn ihr keine gemeinsame Liste habt.</p>
-      <div class="actions"><a class="button primary" href="#installation">Installieren</a><a class="button" href="https://github.com/hollesse/bring-import">Code auf GitHub</a></div>
+      <div class="actions"><a class="button primary" href="#installation">Installieren</a><a class="button" href="https://github.com/hollesse/pass-the-list">Code auf GitHub</a></div>
       <p>Open Source unter MIT-Lizenz. Reines PHP, keine Datenbank.</p>
     </div>
     <img class="art" src="../groceries.de.svg" width="540" height="500" alt="Einkaufstüte mit Gemüse und Brot, davor ein Einkaufszettel mit Mengen">
@@ -42,7 +42,7 @@
     <div class="stack"><h2>Ein Link statt einer gemeinsamen Liste</h2></div>
     <div class="stack">
       <p>In Bring! teilst du eine ganze Liste mit festen Leuten. Für einen Grillabend oder ein Wochenende im Ferienhaus ist das zu viel.</p>
-      <p>Bring Import gibt jeder Liste eine eigene Seite auf Zeit. Wer den Link bekommt, liest sie dort und übernimmt sie in Bring!. Auch Apps können Listen anlegen, über eine kleine API.</p>
+      <p>Pass the List gibt jeder Liste eine eigene Seite auf Zeit. Wer den Link bekommt, liest sie dort und übernimmt sie in Bring!. Auch Apps können Listen anlegen, über eine kleine API.</p>
       <h3>Gut für</h3>
       <ul class="list">
         <li>Grillabende, Urlaube und „bring das bitte mit“</li>
@@ -96,7 +96,7 @@ Content-Type: application/json
     <div><h3>Verwaltung</h3><p>Alle Listen und Tokens auf einen Blick. Brauchst du die Seite nicht, schaltest du sie ab.</p></div>
     <div><h3>Listen laufen ab</h3><p>Du bestimmst, wie lange eine Liste verfügbar ist, höchstens 30 Tage.</p></div>
     <div><h3>Doppeltes wird zusammengefasst</h3><p>Bekommt die API einen Artikel mehrfach, werden gleiche Einheiten addiert.</p></div>
-    <div><h3>Dokumentierte API</h3><p>Eine <a href="https://github.com/hollesse/bring-import/blob/main/openapi.yaml">OpenAPI-Datei</a> liegt bei. Damit bindest du Bring Import in jeder Programmiersprache an.</p></div>
+    <div><h3>Dokumentierte API</h3><p>Eine <a href="https://github.com/hollesse/pass-the-list/blob/main/openapi.yaml">OpenAPI-Datei</a> liegt bei. Damit bindest du Pass the List in jeder Programmiersprache an.</p></div>
     <div><h3>Deutsch und Englisch</h3><p>Du wählst die Sprache jeder Liste. Alle sehen sie in dieser Sprache.</p></div>
   </div>
 </section>
@@ -106,13 +106,13 @@ Content-Type: application/json
     <div class="stack"><h2>Installation</h2>
       <p>Du brauchst einen öffentlichen Webspace mit HTTPS und PHP ab 8.1.</p>
       <ol class="steps">
-        <li>Lade <code>bring-import-v….zip</code> aus der <a href="https://github.com/hollesse/bring-import/releases/latest">neuesten Version</a> herunter und entpacke die Datei.</li>
+        <li>Lade <code>pass-the-list-v….zip</code> aus der <a href="https://github.com/hollesse/pass-the-list/releases">neuesten Version</a> herunter und entpacke die Datei.</li>
         <li>Lade den Ordner auf deinen Webspace, auch die versteckten Dateien <code>.htaccess</code>.</li>
         <li>Prüfe, ob PHP in den Ordner <code>data</code> schreiben darf.</li>
         <li>Öffne den Ordner im Browser und lege dein Admin-Konto an. Der Einrichtungscode steht in der Datei <code>data/setup-code.php</code>.</li>
         <li>Wähle „Neue Liste“ oder lege einen API-Token für deine App an.</li>
       </ol>
-      <p>Wie du aktualisierst und was bei Problemen hilft, steht in der <a href="https://github.com/hollesse/bring-import/blob/main/README.de.md#aktualisieren">Anleitung</a>.</p>
+      <p>Wie du aktualisierst und was bei Problemen hilft, steht in der <a href="https://github.com/hollesse/pass-the-list/blob/main/README.de.md#aktualisieren">Anleitung</a>.</p>
     </div>
     <div class="stack">
       <h3>Apache</h3>
@@ -145,8 +145,8 @@ location ~ \.php$ {
 </main>
 
 <footer class="band stack">
-  <p><a href="https://github.com/hollesse/bring-import/blob/main/README.de.md">Code, Dokumentation und Fehlermeldungen auf GitHub</a> · <a href="https://github.com/hollesse/bring-import/blob/main/LICENSE">MIT-Lizenz</a></p>
-  <p class="note">Bring Import ist ein unabhängiges Projekt, nicht mit Bring! verbunden und nicht von Bring! unterstützt. Bring! ist eine Marke des jeweiligen Inhabers.</p>
+  <p><a href="https://github.com/hollesse/pass-the-list/blob/main/README.de.md">Code, Dokumentation und Fehlermeldungen auf GitHub</a> · <a href="https://github.com/hollesse/pass-the-list/blob/main/LICENSE">MIT-Lizenz</a></p>
+  <p class="note">Pass the List ist ein unabhängiges Projekt, nicht mit Bring! verbunden und nicht von Bring! unterstützt. Bring! ist eine Marke des jeweiligen Inhabers.</p>
 </footer>
 <script>
 const lang = document.querySelector('.lang');

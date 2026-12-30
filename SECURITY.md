@@ -1,7 +1,7 @@
 # Security
 
 Please do not report security issues in a public issue. Use
-[private vulnerability reporting](https://github.com/hollesse/bring-import/security/advisories/new) instead.
+[private vulnerability reporting](https://github.com/hollesse/pass-the-list/security/advisories/new) instead.
 
 Only the latest release receives fixes. This is a spare-time project, so an answer may take a few days.
 

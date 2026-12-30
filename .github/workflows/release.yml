@@ -23,13 +23,13 @@ jobs:
           grep -qF "## ${TAG#v} (" CHANGELOG.md
       - name: Package the application
         run: |
-          cp -r app bring-import
-          cp LICENSE CHANGELOG.md README.md README.de.md openapi.yaml bring-import/
+          cp -r app pass-the-list
+          cp LICENSE CHANGELOG.md README.md README.de.md openapi.yaml pass-the-list/
           # These files and pictures are not part of the ZIP file.
-          sed -i -e 's#](\(CONTRIBUTING\|SECURITY\)\.md)#](https://github.com/hollesse/bring-import/blob/main/\1.md)#g' \
-            -e 's#src="website/#src="https://hollesse.github.io/bring-import/#g' bring-import/README*.md
-          zip -r "bring-import-$TAG.zip" bring-import
+          sed -i -e 's#](\(CONTRIBUTING\|SECURITY\)\.md)#](https://github.com/hollesse/pass-the-list/blob/main/\1.md)#g' \
+            -e 's#src="website/#src="https://hollesse.github.io/pass-the-list/#g' pass-the-list/README*.md
+          zip -r "pass-the-list-$TAG.zip" pass-the-list
       - name: Attach the ZIP file to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" "bring-import-$TAG.zip"
+        run: gh release upload "$TAG" "pass-the-list-$TAG.zip"

@@ -15,7 +15,7 @@ if (!isSafeConnection()) {
     sendMessage(403, text('unsafe'), text('unsafeText'), '../');
 }
 if (in_array($_GET['language'] ?? null, LANGUAGES, true)) {
-    sendCookie('bring-import-language', $_GET['language'], time() + 31536000);
+    sendCookie('pass-the-list-language', $_GET['language'], time() + 31536000);
     header('Location: ' . currentUrl(), true, 303);
     exit;
 }
@@ -100,7 +100,7 @@ function login(array $account, bool $isPost): never
             $error = 'tooMany';
         } elseif (!isAccount($account, field('user'), field('password'))) {
             $error = 'wrongLogin';
-            error_log('bring-import: failed sign-in from ' . clientAddress($_SERVER, config('ipHeader')));
+            error_log('pass-the-list: failed sign-in from ' . clientAddress($_SERVER, config('ipHeader')));
         } else {
             forgetAttempts();
             startSession($account);

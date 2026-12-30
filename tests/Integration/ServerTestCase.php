@@ -15,7 +15,7 @@ abstract class ServerTestCase extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        self::$dir = sys_get_temp_dir() . '/bring-import-' . bin2hex(random_bytes(4));
+        self::$dir = sys_get_temp_dir() . '/pass-the-list-' . bin2hex(random_bytes(4));
         $app = dirname(__DIR__, 2) . '/app';
         mkdir(self::$dir, 0700);
         mkdir(self::$dir . '/data', 0700);
@@ -71,7 +71,7 @@ abstract class ServerTestCase extends TestCase
 
     protected function storeToken(?int $expires): string
     {
-        $token = 'bi_' . bin2hex(random_bytes(24));
+        $token = 'ptl_' . bin2hex(random_bytes(24));
         file_put_contents(
             self::$dir . '/data/token-' . hash('sha256', $token) . '.php',
             "<?php exit; ?>\n" . json_encode(['name' => 'Test', 'created' => 1, 'expires' => $expires]),

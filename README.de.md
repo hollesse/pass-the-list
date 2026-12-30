@@ -1,9 +1,9 @@
-<p align="center"><img src="website/logo.svg" width="112" alt="Logo von Bring Import"></p>
-<h1 align="center">Bring Import</h1>
+<p align="center"><img src="website/logo.svg" width="112" alt="Logo von Pass the List"></p>
+<h1 align="center">Pass the List</h1>
 <p align="center">Teile Einkaufslisten, die andere mit einem Fingertipp in <a href="https://www.getbring.com">Bring!</a> übernehmen.</p>
-<p align="center"><a href="https://hollesse.github.io/bring-import/de/">Webseite</a> · <a href="openapi.yaml">API-Beschreibung</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="https://hollesse.github.io/pass-the-list/de/">Webseite</a> · <a href="openapi.yaml">API-Beschreibung</a> · <a href="README.md">English</a></p>
 
-In Bring! teilst du eine ganze Liste mit festen Leuten. Bring Import ist für alles andere: Stelle eine Liste
+In Bring! teilst du eine ganze Liste mit festen Leuten. Pass the List ist für alles andere: Stelle eine Liste
 zusammen, schicke den Link an wen du willst, und die anderen übernehmen sie in ihre eigene Bring!-Liste. Wer kein
 Bring! hat, liest sie einfach auf der Seite.
 
@@ -21,12 +21,12 @@ Auch Apps und Skripte können Listen anlegen, über eine kleine API.
 
 Du brauchst einen öffentlichen Webspace mit HTTPS und PHP ab 8.1.
 
-1. Lade `bring-import-v….zip` aus der [neuesten Version](https://github.com/hollesse/bring-import/releases/latest)
+1. Lade `pass-the-list-v….zip` aus der [neuesten Version](https://github.com/hollesse/pass-the-list/releases)
    herunter, nicht „Source code“, und entpacke die Datei.
-2. Lade den Ordner `bring-import` auf deinen Webspace, auch die versteckten Dateien `.htaccess`.
+2. Lade den Ordner `pass-the-list` auf deinen Webspace, auch die versteckten Dateien `.htaccess`.
 3. PHP muss in den Ordner `data` schreiben dürfen. Meistens geht das schon. Wenn nicht, siehst du es im nächsten
    Schritt.
-4. Öffne `https://example.org/bring-import/admin/` und lege dein Admin-Konto an. Der Einrichtungscode steht auf dem
+4. Öffne `https://example.org/pass-the-list/admin/` und lege dein Admin-Konto an. Der Einrichtungscode steht auf dem
    Webspace in der Datei `data/setup-code.php`. So ist sicher, dass die Installation dir gehört.
 5. Wähle „Neue Liste“ oder lege einen API-Token für deine App an. Der Token wird nur einmal angezeigt.
 
@@ -98,7 +98,7 @@ Beim Bearbeiten bleibt der Link gleich, und du kannst die Liste verlängern. Wer
 Setze deine Adresse und deinen Token ein. Das Beispiel ist für die Kommandozeile von macOS und Linux.
 
 ```sh
-curl https://example.org/bring-import/api/lists.php \
+curl https://example.org/pass-the-list/api/lists.php \
   -H 'Authorization: Bearer TOKEN' \
   -H 'Content-Type: application/json' \
   -d '{
@@ -132,7 +132,7 @@ Kommt ein Artikel mehrfach vor, werden gleiche Einheiten addiert, auch bei Einza
 
 Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) (auf Englisch).
 
-**Kompatibilität:** Innerhalb einer Hauptversion funktionieren bestehende Felder und Adressen weiter. Neue freiwillige
+**Kompatibilität:** Ab Version 1.0.0 funktionieren innerhalb einer Hauptversion bestehende Felder und Adressen weiter. Neue freiwillige
 Felder können in Anfragen und Antworten dazukommen. Ignoriere deshalb Felder in Antworten, die du nicht kennst.
 Unbekannte Felder in Anfragen werden abgelehnt, damit Tippfehler auffallen. Neue Sprachen und Einheiten können
 dazukommen, und der Wortlaut zusammengefasster Einträge und Fehlermeldungen kann sich ändern. Werte bei Fehlern
@@ -159,7 +159,7 @@ Beim Import liest der Server von Bring! die Seite der Liste.
 
 ## Datenschutz
 
-Betreibst du Bring Import, bist du dafür verantwortlich. Das wird gespeichert oder protokolliert:
+Betreibst du Pass the List, bist du dafür verantwortlich. Das wird gespeichert oder protokolliert:
 
 - Cookies für die Anmeldung und die Sprache der Verwaltung, Besucher von Listen bekommen keins
 - nach einem Fehlversuch bei der Anmeldung ein Hash der IP-Adresse in `data/attempts-….php`, gelöscht bei einem der
@@ -177,5 +177,5 @@ Sicherheitslücken bitte wie in [SECURITY.md](SECURITY.md) beschrieben melden.
 
 ## Lizenz
 
-[MIT](LICENSE). Bring Import ist ein unabhängiges Projekt, nicht mit Bring! verbunden und nicht von Bring!
+[MIT](LICENSE). Pass the List ist ein unabhängiges Projekt, nicht mit Bring! verbunden und nicht von Bring!
 unterstützt. Bring! ist eine Marke des jeweiligen Inhabers.

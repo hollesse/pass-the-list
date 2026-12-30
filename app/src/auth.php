@@ -101,7 +101,7 @@ function sessionFile(string $id): string
 
 function sessionCookie(): string
 {
-    return (usesHttps() ? '__Secure-' : '') . 'bring-import';
+    return (usesHttps() ? '__Secure-' : '') . 'pass-the-list';
 }
 
 function sendSessionCookie(string $value, int $expires): bool
@@ -176,7 +176,7 @@ function cleanUp(): void
 /** Creates a token and returns it. This is the only time it is known, the file only holds its hash. */
 function createToken(string $name, int $days): ?string
 {
-    $token = 'bi_' . bin2hex(random_bytes(24));
+    $token = 'ptl_' . bin2hex(random_bytes(24));
     $file = tokenFile(hash('sha256', $token));
     $entry = ['name' => $name, 'created' => time(), 'expires' => $days === 0 ? null : time() + $days * 86400];
     if (!writeEntry($file, $entry)) {

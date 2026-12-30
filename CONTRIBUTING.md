@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest! Bring Import is meant to stay small: plain PHP, no dependencies at runtime, no database.
+Thanks for your interest! Pass the List is meant to stay small: plain PHP, no dependencies at runtime, no database.
 Please open an issue before you start on a larger change.
 
 ## Development

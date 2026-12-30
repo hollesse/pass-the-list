@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Shared by all entry points: configuration, stored files and JSON answers.
 
 // The release workflow checks that the tag has the same version.
-const VERSION = '1.0.0';
+const VERSION = '0.1.0-alpha.1';
 
 require __DIR__ . '/functions.php';
 require __DIR__ . '/auth.php';
@@ -27,7 +27,7 @@ set_exception_handler(function (Throwable $e): void {
 /** Without the stack trace, it could contain passwords. */
 function logError(Throwable $e): void
 {
-    error_log("bring-import: {$e->getMessage()} in {$e->getFile()}:{$e->getLine()}");
+    error_log("pass-the-list: {$e->getMessage()} in {$e->getFile()}:{$e->getLine()}");
 }
 
 function config(string $key): string

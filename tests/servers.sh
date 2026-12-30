@@ -3,17 +3,17 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 dir=$(mktemp -d)
-web=bring-import-web-$$
-php=bring-import-php-$$
+web=pass-the-list-web-$$
+php=pass-the-list-php-$$
 trap 'docker rm -f "$web" "$php" >/dev/null 2>&1 || true; docker network rm "$web" >/dev/null 2>&1 || true; rm -rf "$dir"' EXIT
 
-cp -r "$root/app" "$dir/bring-import"
+cp -r "$root/app" "$dir/pass-the-list"
 chmod -R a+rX "$dir"
-chmod a+rwx "$dir/bring-import/data"
+chmod a+rwx "$dir/pass-the-list/data"
 
 case "${1:-}" in
   apache)
-    docker run -d --name "$web" -p 127.0.0.1::80 -v "$dir/bring-import:/var/www/html/bring-import" php:8.4-apache >/dev/null
+    docker run -d --name "$web" -p 127.0.0.1::80 -v "$dir/pass-the-list:/var/www/html/pass-the-list" php:8.4-apache >/dev/null
     ;;
   nginx)
     # The documented rules, with the address of the PHP container instead of the local socket.
@@ -23,8 +23,8 @@ case "${1:-}" in
       echo '}'
     } > "$dir/site.conf"
     docker network create "$web" >/dev/null
-    docker run -d --name "$php" --network "$web" -v "$dir/bring-import:/var/www/html/bring-import" php:8.4-fpm >/dev/null
-    docker run -d --name "$web" --network "$web" -p 127.0.0.1::80 -v "$dir/bring-import:/var/www/html/bring-import:ro" \
+    docker run -d --name "$php" --network "$web" -v "$dir/pass-the-list:/var/www/html/pass-the-list" php:8.4-fpm >/dev/null
+    docker run -d --name "$web" --network "$web" -p 127.0.0.1::80 -v "$dir/pass-the-list:/var/www/html/pass-the-list:ro" \
       -v "$dir/site.conf:/etc/nginx/conf.d/default.conf:ro" nginx:stable >/dev/null
     ;;
   *)
@@ -33,7 +33,7 @@ case "${1:-}" in
     ;;
 esac
 
-base="http://$(docker port "$web" 80/tcp | head -n1)/bring-import"
+base="http://$(docker port "$web" 80/tcp | head -n1)/pass-the-list"
 json='{"title":"Groceries","items":[{"name":"Milk","amount":1,"unit":"l"}]}'
 
 status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
@@ -53,10 +53,10 @@ equal 'no credentials 401' 401 "$(status -H 'Content-Type: application/json' -d 
 
 equal 'setup is offered' 1 "$(browser "$base/admin/" | grep -cF 'name="code"')"
 hidden 'setup code is not public' "$base/data/setup-code.php" Setup
-code=$(sed -n 's/^Setup code: //p' "$dir/bring-import/data/setup-code.php")
+code=$(sed -n 's/^Setup code: //p' "$dir/pass-the-list/data/setup-code.php")
 equal 'create the account 303' 303 "$(browser -o /dev/null -w '%{http_code}' -d "code=$code&user=test&password=a-long-password" "$base/admin/")"
 form=$(browser "$base/admin/" | sed -n 's/.*name="form" value="\([^"]*\)".*/\1/p' | head -n1)
-token=$(browser -d "form=$form&action=create-token&name=Test&days=30" "$base/admin/" | grep -o 'bi_[a-f0-9]*' | head -n1)
+token=$(browser -d "form=$form&action=create-token&name=Test&days=30" "$base/admin/" | grep -o 'ptl_[a-f0-9]*' | head -n1)
 [ -n "$token" ] || fail 'create a token'
 echo 'ok   token created'
 auth="Authorization: Bearer $token"
@@ -66,7 +66,7 @@ url=$(sed -n 's/.*"url":"\([^"]*\)".*/\1/p' <<< "$created")
 [ -n "$url" ] || fail "create a list: $created"
 equal 'list is public' 200 "$(status "$url")"
 equal 'page contains the ingredient' 1 "$(curl -s "$url" | grep -cF '"recipeIngredient":["1 l Milk"]')"
-file=$(cd "$dir/bring-import/data" && echo list-*.php)
+file=$(cd "$dir/pass-the-list/data" && echo list-*.php)
 hidden 'stored list reveals nothing' "$base/data/$file" Milk
 hidden 'data folder is not listed' "$base/data/" "$file"
 hidden 'account reveals nothing' "$base/data/account.php" test

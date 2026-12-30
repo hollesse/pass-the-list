@@ -29,7 +29,7 @@ document.addEventListener('keydown', (event) => {
 
 // The entries are kept while a list is being saved. If that fails, for example because the session has expired, the
 // editor opens again with them.
-const DRAFT = 'bring-import-draft';
+const DRAFT = 'pass-the-list-draft';
 const editor = document.querySelector('[data-editor]');
 let draft = JSON.parse(sessionStorage.getItem(DRAFT));
 const address = new URLSearchParams(location.search);

@@ -54,7 +54,7 @@ function sendForm(string $key, ?string $error, string $fields): never
     if ($error === 'tooMany') {
         header('Retry-After: ' . ATTEMPTS_WINDOW);
     }
-    sendPage(match ($error) { null => 200, 'tooMany' => 429, default => 403 }, text($key) . ' · Bring Import', '../', <<<HTML
+    sendPage(match ($error) { null => 200, 'tooMany' => 429, default => 403 }, text($key) . ' · Pass the List', '../', <<<HTML
     <main class="band sun fill">
       <div class="nav">$brand$languages</div>
       <div class="split top">
@@ -102,7 +102,7 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
 
     $heading = $t[$page === 'edit' && $draft['id'] === '' ? 'newList' : $page];
 
-    sendPage($error === null ? 200 : 422, text($page) . ' · Bring Import', '../', <<<HTML
+    sendPage($error === null ? 200 : 422, text($page) . ' · Pass the List', '../', <<<HTML
     <header class="band sun slim">
       <nav class="nav bar" aria-label="{$t['admin']}">$brand
         <button class="menu-button" type="button" aria-expanded="false" aria-controls="menu" aria-label="{$t['menu']}">$icon</button>

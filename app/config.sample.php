@@ -1,7 +1,7 @@
 <?php
 // Optional. Only needed behind a proxy: copy this file to config.php and fill it in.
 return [
-    // Public address of this folder, for example https://example.org/bring-import
+    // Public address of this folder, for example https://example.org/pass-the-list
     // Leave empty to derive it from the request. With https:// the application relies on the proxy
     // to redirect all visitors to HTTPS.
     'baseUrl' => '',

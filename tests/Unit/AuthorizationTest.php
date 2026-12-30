@@ -15,14 +15,14 @@ final class AuthorizationTest extends TestCase
     public static function headers(): array
     {
         return [
-            'header' => [['HTTP_AUTHORIZATION' => 'Bearer bi_123'], 'bi_123'],
-            'header after a redirect' => [['REDIRECT_HTTP_AUTHORIZATION' => 'Bearer bi_123'], 'bi_123'],
-            'scheme in lower case' => [['HTTP_AUTHORIZATION' => 'bearer bi_123'], 'bi_123'],
+            'header' => [['HTTP_AUTHORIZATION' => 'Bearer ptl_123'], 'ptl_123'],
+            'header after a redirect' => [['REDIRECT_HTTP_AUTHORIZATION' => 'Bearer ptl_123'], 'ptl_123'],
+            'scheme in lower case' => [['HTTP_AUTHORIZATION' => 'bearer ptl_123'], 'ptl_123'],
             'nothing' => [[], null],
             'empty header' => [['HTTP_AUTHORIZATION' => ''], null],
             'no token' => [['HTTP_AUTHORIZATION' => 'Bearer '], null],
             'two tokens' => [['HTTP_AUTHORIZATION' => 'Bearer a b'], null],
-            'other scheme' => [['HTTP_AUTHORIZATION' => 'Basic bi_123'], null],
+            'other scheme' => [['HTTP_AUTHORIZATION' => 'Basic ptl_123'], null],
         ];
     }
 

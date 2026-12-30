@@ -26,7 +26,7 @@ final class ApiTest extends ServerTestCase
     {
         return [
             'none' => [null],
-            'unknown' => ['Bearer bi_' . str_repeat('a', 48)],
+            'unknown' => ['Bearer ptl_' . str_repeat('a', 48)],
             'path' => ['Bearer ../account'],
             'Basic Auth' => ['Basic ' . base64_encode('admin:a-long-password')],
         ];
@@ -151,9 +151,9 @@ final class ApiTest extends ServerTestCase
 
     public function testRejectsDamagedTokens(): void
     {
-        file_put_contents(self::$dir . '/data/token-' . hash('sha256', 'bi_x') . '.php', "<?php exit; ?>\n{\"name\":\"x\",\"created\":1}");
+        file_put_contents(self::$dir . '/data/token-' . hash('sha256', 'ptl_x') . '.php', "<?php exit; ?>\n{\"name\":\"x\",\"created\":1}");
 
-        self::assertSame(401, $this->call('GET', '/api/lists.php', null, 'Bearer bi_x')['status']);
+        self::assertSame(401, $this->call('GET', '/api/lists.php', null, 'Bearer ptl_x')['status']);
     }
 
     public function testMessengersGetAPreviewWithoutLanguage(): void
@@ -218,7 +218,7 @@ final class ApiTest extends ServerTestCase
         self::assertSame($language, $created['json']['language']);
 
         foreach (['de', 'en', 'fr'] as $browser) {
-            $page = $this->call('GET', $this->path($created), null, null, language: $browser, headers: ['Cookie: bring-import-language=x'])['body'];
+            $page = $this->call('GET', $this->path($created), null, null, language: $browser, headers: ['Cookie: pass-the-list-language=x'])['body'];
             self::assertStringContainsString("<html lang=\"$language\">", $page);
             self::assertStringContainsString($button, $page);
         }

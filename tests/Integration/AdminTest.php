@@ -128,11 +128,11 @@ final class AdminTest extends ServerTestCase
     {
         $this->open();
         $local = $this->submit(['code' => $this->code()] + self::LOGIN);
-        self::assertMatchesRegularExpression('~^Set-Cookie: bring-import=[a-f0-9]{64}; path=/admin/; HttpOnly; SameSite=Strict$~mi', implode("\n", $local['headers']));
+        self::assertMatchesRegularExpression('~^Set-Cookie: pass-the-list=[a-f0-9]{64}; path=/admin/; HttpOnly; SameSite=Strict$~mi', implode("\n", $local['headers']));
 
         $this->cookie = '';
         $public = $this->submit(self::LOGIN, ['Host: example.org', 'X-Forwarded-Proto: https']);
-        self::assertMatchesRegularExpression('~^Set-Cookie: __Secure-bring-import=[a-f0-9]{64}; path=/admin/; secure; HttpOnly; SameSite=Strict$~mi', implode("\n", $public['headers']));
+        self::assertMatchesRegularExpression('~^Set-Cookie: __Secure-pass-the-list=[a-f0-9]{64}; path=/admin/; secure; HttpOnly; SameSite=Strict$~mi', implode("\n", $public['headers']));
     }
 
     #[DataProvider('endedSessions')]
@@ -161,7 +161,7 @@ final class AdminTest extends ServerTestCase
     {
         $this->signUp();
         foreach ([str_repeat('a', 64), '../account', ''] as $id) {
-            $this->cookie = "bring-import=$id";
+            $this->cookie = "pass-the-list=$id";
             self::assertStringNotContainsString('Sign out', $this->open()['body']);
         }
     }
@@ -484,7 +484,7 @@ final class AdminTest extends ServerTestCase
         $this->signUp();
         $answer = $this->call('GET', '/admin/?page=tokens&language=de', headers: ["Cookie: $this->cookie"]);
         self::assertContains('Location: ./?page=tokens', $answer['headers']);
-        self::assertSame(1, preg_match('~^Set-Cookie: (bring-import-language=de); .*path=/admin/; HttpOnly; SameSite=Strict~mi', implode("\n", $answer['headers']), $match));
+        self::assertSame(1, preg_match('~^Set-Cookie: (pass-the-list-language=de); .*path=/admin/; HttpOnly; SameSite=Strict~mi', implode("\n", $answer['headers']), $match));
 
         $this->cookie .= "; $match[1]";
         self::assertStringContainsString('<html lang="de">', $this->open()['body']);
@@ -574,7 +574,7 @@ final class AdminTest extends ServerTestCase
     private function createToken(): string
     {
         $page = $this->submit(['action' => 'create-token', 'name' => 'App', 'days' => '30'] + $this->form());
-        self::assertSame(1, preg_match('/bi_[a-f0-9]{48}/', $page['body'], $match));
+        self::assertSame(1, preg_match('/ptl_[a-f0-9]{48}/', $page['body'], $match));
         return $match[0];
     }
 
