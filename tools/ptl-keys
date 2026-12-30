@@ -553,10 +553,10 @@ menu() {
   local here
   here=$(cd "$(dirname "$0")" && pwd)
   if git -C "$here" rev-parse --git-dir >/dev/null 2>&1; then
-    die "Please start a copy outside the repository, so that nobody can change this program through the repository:
-  mkdir -p ~/.local/bin && cp $here/ptl-keys ~/.local/bin/ && ~/.local/bin/ptl-keys" \
-      "Bitte starte eine Kopie außerhalb des Repos, damit niemand dieses Programm über das Repo verändern kann:
-  mkdir -p ~/.local/bin && cp $here/ptl-keys ~/.local/bin/ && ~/.local/bin/ptl-keys"
+    die "Please start a copy outside the repository, so that nobody can change this program through the repository. This installs it:
+  $here/install-ptl-keys" \
+      "Bitte starte eine Kopie außerhalb des Repos, damit niemand dieses Programm über das Repo verändern kann. So installierst du sie:
+  $here/install-ptl-keys"
   fi
   title 'Pass the List: keys' 'Pass the List: Schlüssel'
   say 'Reading the repository ...' 'Lese das Repo ...'

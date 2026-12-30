@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Installs ptl-keys for the current user, or replaces an older copy after showing what has changed.
+# shellcheck disable=SC1111 # German quotation marks
+set -euo pipefail
+source=$(cd "$(dirname "$0")" && pwd)/ptl-keys
+target=$HOME/.local/bin/ptl-keys
+
+case "${PTL_LANGUAGE:-${LANGUAGE:-${LANG:-en}}}" in de*) german=1 ;; *) german= ;; esac
+say() { if [ -n "$german" ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; } # English, German
+confirm() { # question in English, German
+  local answer
+  say "$1 [yes/no]" "$2 [ja/nein]"
+  IFS= read -r answer || return 1
+  case "$answer" in yes | ja) return 0 ;; *) return 1 ;; esac
+}
+has_openssl() {
+  local candidate
+  for candidate in openssl /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do
+    case "$("$candidate" version 2>/dev/null || true)" in 'OpenSSL '[3-9]*) return 0 ;; esac
+  done
+  return 1
+}
+
+if ! has_openssl; then
+  if command -v brew >/dev/null && confirm 'OpenSSL 3 is missing. Install it with Homebrew?' 'OpenSSL 3 fehlt. Mit Homebrew installieren?'; then
+    brew install openssl@3
+  fi
+  has_openssl || { say 'Please install OpenSSL 3 and start this again.' 'Bitte installiere OpenSSL 3 und starte das hier noch einmal.'; exit 1; }
+fi
+
+if [ -f "$target" ] && cmp -s "$source" "$target"; then
+  say 'ptl-keys is already up to date.' 'ptl-keys ist schon auf dem neuesten Stand.'
+else
+  if [ -f "$target" ]; then
+    # The program sees passwords and keys, so nobody should replace it unnoticed.
+    diff -u "$target" "$source" | tr -d '\000-\010\013-\037\177' || true
+    echo
+    confirm 'These are the changes. Do you know them, and shall they be installed?' 'Das sind die Änderungen. Kennst du sie, und sollen sie installiert werden?' ||
+      { say 'Nothing has been changed.' 'Es wurde nichts geändert.'; exit 1; }
+  fi
+  mkdir -p "$(dirname "$target")"
+  cp "$source" "$target.new"
+  chmod 755 "$target.new"
+  mv "$target.new" "$target"
+  say "Installed: $target" "Installiert: $target"
+fi
+
+echo
+case ":$PATH:" in
+  *":$HOME/.local/bin:"*) say 'Start it with: ptl-keys' 'Starten mit: ptl-keys' ;;
+  *) say "Start it with: $target" "Starten mit: $target" ;;
+esac

@@ -80,11 +80,11 @@ Every release is sealed with a key that is not on GitHub. Only the maintainer ca
 3. Paste the line into the workflow “Release”. It checks the seal, runs the tests, creates the tag and publishes the
    release with the ZIP file.
 
-`ptl-keys` runs on macOS and Linux and needs Git and OpenSSL 3. Use a copy outside the repository, and look at the
-changes before you replace it with a newer one:
+`ptl-keys` runs on macOS and Linux and needs Git and OpenSSL 3. It only starts from a copy outside the repository. This
+installs it in `~/.local/bin`, and later shows all changes before it replaces the copy with a newer one:
 
 ```sh
-mkdir -p ~/.local/bin && cp tools/ptl-keys ~/.local/bin/ && ~/.local/bin/ptl-keys
+tools/install-ptl-keys
 ```
 
 It also creates, replaces and revokes keys. The result is a line for the workflow “Key list”, which stores the signed

@@ -90,6 +90,23 @@ test('does not run from the repository', () => {
   refused(spawnSync('tools/ptl-keys', { cwd: repo, env, encoding: 'utf8' }), /outside the repository/);
 });
 
+test('installs a copy and shows changes before replacing it', () => {
+  const home = join(dir, 'home');
+  const installed = join(home, '.local/bin/ptl-keys');
+  const install = (input) => spawnSync('tools/install-ptl-keys', { cwd: repo, env: { ...env, HOME: home }, encoding: 'utf8', input });
+  assert.match(install('').stdout, /Installed: /);
+  assert.equal(readFileSync(installed, 'utf8'), readFileSync(tool, 'utf8'));
+  assert.match(install('').stdout, /already up to date/);
+
+  writeFileSync(installed, '# an older version\n');
+  const no = install('no\n');
+  assert.equal(no.status, 1);
+  assert.match(no.stdout, /-# an older version/);
+  assert.equal(readFileSync(installed, 'utf8'), '# an older version\n');
+  assert.equal(install('yes\n').status, 0);
+  assert.equal(readFileSync(installed, 'utf8'), readFileSync(tool, 'utf8'));
+});
+
 test('sets up both keys and publishes the first list', async () => {
   const { output } = await run('mac', [
     ['Your choice', '1'],
