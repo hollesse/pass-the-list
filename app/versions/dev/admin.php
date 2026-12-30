@@ -7,6 +7,7 @@ declare(strict_types=1);
 require __DIR__ . '/src/app.php';
 require __DIR__ . '/src/page.php';
 require __DIR__ . '/src/admin.php';
+require __DIR__ . '/src/docs.php';
 
 if (isAdminOff()) {
     sendMessage(404, text('off'), text('offText'), '../');
@@ -37,6 +38,9 @@ if ($isPost) {
         redirect('failed');
     }
     act($session);
+}
+if (page() === 'api' && ($_GET['file'] ?? null) === 'openapi.yaml') {
+    sendOpenApi();
 }
 if (page() === 'edit') {
     showEditor($session);

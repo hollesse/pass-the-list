@@ -57,6 +57,16 @@ final class DocumentationTest extends TestCase
         self::assertStringContainsString("\n  version: $match[1]\n", file_get_contents("$root/openapi.yaml"));
     }
 
+    public function testTheAdminPageShowsTheCurrentDescriptionOfTheApi(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $file = tempnam(sys_get_temp_dir(), 'openapi');
+        exec(escapeshellarg(PHP_BINARY) . " $root/tools/openapi.php " . escapeshellarg($file));
+
+        self::assertFileEquals($file, "$root/app/versions/dev/src/openapi.php", 'Run "composer openapi".');
+        unlink($file);
+    }
+
     public static function sharedFiles(): array
     {
         return [['ds.css'], ['logo.svg'], ['bag.svg'], ['flag-en.svg'], ['flag-de.svg']];

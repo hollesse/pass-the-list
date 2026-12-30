@@ -4,6 +4,7 @@ This project follows [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+- New page “API” in the admin area: it shows the description of the API, sends requests and offers `openapi.yaml` as a download. Only visible after signing in
 - Releases are sealed with a key that is not on GitHub. This prepares updates from the admin page
 - The ZIP file only contains what belongs on the web hosting, without readme files, license, changelog and API description
 

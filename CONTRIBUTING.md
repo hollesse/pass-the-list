@@ -5,8 +5,8 @@ Please open an issue before you start on a larger change.
 
 ## Development
 
-You need PHP 8.1 or newer and [Composer](https://getcomposer.org). Composer only installs PHPUnit, the
-application itself has no dependencies.
+You need PHP 8.1 or newer and [Composer](https://getcomposer.org). Composer only installs tools for
+development, the application itself has no dependencies.
 
 ```sh
 composer install
@@ -23,7 +23,8 @@ npm install --no-save --no-package-lock playwright-core@1.65.2
 node --test tests/editor.test.mjs
 ```
 
-Check the API description with `npx @redocly/cli@1 lint openapi.yaml`.
+Check the API description with `npx @redocly/cli@1 lint openapi.yaml`. After changing it, run `composer openapi`, which
+updates the copy for the admin page.
 
 The CI pipeline runs the same tests with several PHP versions and checks [openapi.yaml](openapi.yaml). It also
 tests the application behind Apache and Nginx. With Docker you can do that locally:
@@ -50,7 +51,7 @@ Bring! can only import lists from a public address, not from localhost.
 | `app/versions/dev/` | The program: `api.php`, `list.php` for public pages, `admin.php` |
 | `app/versions/dev/src/functions.php` | Pure functions without side effects, covered by unit tests |
 | `app/versions/dev/src/app.php`, `auth.php` | Storage and JSON, account and tokens |
-| `app/versions/dev/src/page.php`, `admin.php` | HTML frame and texts, pages of the admin area |
+| `app/versions/dev/src/page.php`, `admin.php`, `docs.php` | HTML frame and texts, pages of the admin area, its page “API” |
 | `tools/package.sh` | Puts together what people upload |
 | `tools/ptl-keys`, `keys/` | Seals releases, and the published list of valid keys |
 | `website/` | Project website and design system |
@@ -75,7 +76,7 @@ default in `readList()`.
 Every release is sealed with a key that is not on GitHub. Only the maintainer can do this:
 
 1. Set the new version in `app/versions/dev/src/app.php` and `openapi.yaml`, change “Unreleased” in `CHANGELOG.md` to a
-   heading such as `## 1.0.0 (2027-01-31)` and push to `main`.
+   heading such as `## 1.0.0 (2027-01-31)`, run `composer openapi` and push to `main`.
 2. Start `ptl-keys` and choose “Seal a version”. It shows all changes since the last sealed version and prints a line.
 3. Paste the line into the workflow “Release”. It checks the seal, runs the tests, creates the tag and publishes the
    release with the ZIP file.

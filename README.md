@@ -136,7 +136,8 @@ The response contains two links:
 If an item appears more than once, equal units are added up, in singular and plural: 1 `can` and 1 `can` become
 “2 cans”. Units are not converted: 1 `kg` and 500 `g` become “1 kg (+ 500 g)”.
 
-Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yaml).
+Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yaml). The page “API” of the admin area
+shows the same description, and you can try out every request there.
 
 **Compatibility:** from version 1.0.0 on, within a major version, existing fields and addresses keep working. New optional fields may be
 added to requests and responses, so please ignore response fields that you do not know. Unknown request fields are

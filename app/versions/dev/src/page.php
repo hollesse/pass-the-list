@@ -36,6 +36,10 @@ const TEXTS = [
         'newToken' => 'Copy the new token now. It will not be shown again.', 'copy' => 'Copy', 'copied' => 'Copied',
         'validFor' => 'valid for another %s', 'forever' => 'no expiry', 'expired' => 'expired', 'used' => 'last used %s', 'unused' => 'never used',
         'askToken' => 'Delete this token?', 'askTokenText' => 'The app that uses it can no longer send lists.',
+        'api' => 'API', 'apiText' => 'This is how apps send lists. You can try everything out here. The requests are real: they create and delete lists of this installation.',
+        'download' => 'Download openapi.yaml', 'apiToken' => 'API token for trying it out', 'apiTokenText' => 'It is not stored, and is gone when you leave this page.',
+        'noToken' => 'Works without a token.', 'fields' => 'Fields', 'required' => 'required', 'responses' => 'Responses', 'details' => 'Details',
+        'tryOut' => 'Try it out', 'example' => 'Example', 'body' => 'Content', 'command' => 'As a command', 'send' => 'Send', 'noAnswer' => 'No answer. Is the server reachable?',
         'switchOff' => 'Switch off the admin page', 'switchOffText' => 'If you do not need it at the moment, switch it off. Then nobody can sign in, and your apps keep working.',
         'switchOffButton' => 'Switch off', 'askOff' => 'Switch off the admin page?',
         'askOffText' => 'To switch it on again, delete the file data/admin-off.php on your web hosting.',
@@ -77,6 +81,10 @@ const TEXTS = [
         'newToken' => 'Kopiere den neuen Token jetzt. Er wird nicht noch einmal angezeigt.', 'copy' => 'Kopieren', 'copied' => 'Kopiert',
         'validFor' => 'noch %s gültig', 'forever' => 'unbegrenzt gültig', 'expired' => 'abgelaufen', 'used' => 'zuletzt benutzt am %s', 'unused' => 'noch nie benutzt',
         'askToken' => 'Diesen Token löschen?', 'askTokenText' => 'Die App, die ihn benutzt, kann dann keine Listen mehr senden.',
+        'api' => 'API', 'apiText' => 'So senden Apps ihre Listen. Du kannst hier alles ausprobieren. Die Anfragen sind echt: Sie legen Listen dieser Installation an und löschen sie. Die Beschreibungen gibt es nur auf Englisch.',
+        'download' => 'openapi.yaml herunterladen', 'apiToken' => 'API-Token zum Ausprobieren', 'apiTokenText' => 'Er wird nicht gespeichert und ist weg, sobald du die Seite verlässt.',
+        'noToken' => 'Funktioniert ohne Token.', 'fields' => 'Felder', 'required' => 'Pflicht', 'responses' => 'Antworten', 'details' => 'Einzelheiten',
+        'tryOut' => 'Ausprobieren', 'example' => 'Beispiel', 'body' => 'Inhalt', 'command' => 'Als Befehl', 'send' => 'Senden', 'noAnswer' => 'Keine Antwort. Ist der Server erreichbar?',
         'switchOff' => 'Verwaltung abschalten', 'switchOffText' => 'Brauchst du sie gerade nicht, schalte sie ab. Dann kann sich niemand anmelden, und deine Apps funktionieren weiter.',
         'switchOffButton' => 'Abschalten', 'askOff' => 'Verwaltung abschalten?',
         'askOffText' => 'Zum Einschalten löschst du auf deinem Webspace die Datei data/admin-off.php.',
@@ -160,12 +168,13 @@ function tokenSummary(array $token): string
 }
 
 /** Sends a whole page. $root leads from the page to the application folder, $head and $body are HTML. */
-function sendPage(int $status, string $title, string $root, string $body, string $head = ''): never
+function sendPage(int $status, string $title, string $root, string $body, string $head = '', bool $sendsRequests = false): never
 {
     http_response_code($status);
     header('Content-Type: text/html; charset=utf-8');
     header('Vary: Accept-Language');
-    header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    $connect = $sendsRequests ? " connect-src 'self';" : '';
+    header("Content-Security-Policy: default-src 'none';$connect script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     $language = language();
     $assets = assets($root);
     $title = h($title);

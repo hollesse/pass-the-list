@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-// Builds the pages of the admin area. Everything they do is in admin/index.php.
+// Builds the pages of the admin area. Everything they do is in ../admin.php.
 
-const PAGES = ['lists', 'tokens', 'settings'];
+const PAGES = ['lists', 'tokens', 'api', 'settings'];
 const LIST_DAYS = [1, 3, 7, 14, 30];
 
 /** The page that is asked for: "lists" unless the address names another one. "edit" is not in the menu. */
@@ -82,6 +82,7 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
     $content = match ($page) {
         'lists' => listsPage(),
         'tokens' => tokensPage($hidden, $newToken),
+        'api' => apiPage(),
         'settings' => settingsPage(),
         'edit' => editPage($hidden, $draft),
     };
@@ -119,7 +120,10 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
       $content
     </main>
     $dialog
-    HTML, "<script src=\"$assets/share.js\" defer></script>\n<script src=\"$assets/admin.js\" defer></script>\n");
+    HTML, implode('', array_map(
+        fn ($script) => "<script src=\"$assets/$script.js\" defer></script>\n",
+        ['share', 'admin', ...($page === 'api' ? ['api'] : [])],
+    )), sendsRequests: $page === 'api');
 }
 
 function listsPage(): string

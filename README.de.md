@@ -135,7 +135,8 @@ Die Antwort enthält zwei Links:
 Kommt ein Artikel mehrfach vor, werden gleiche Einheiten addiert, auch bei Einzahl und Mehrzahl: 1 `Dose` und
 1 `Dose` werden zu „2 Dosen“. Umgerechnet wird nicht: 1 `kg` und 500 `g` werden zu „1 kg (+ 500 g)“.
 
-Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) (auf Englisch).
+Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) (auf Englisch). Die Seite „API“ in der
+Verwaltung zeigt dieselbe Beschreibung, und du kannst dort jede Anfrage ausprobieren.
 
 **Kompatibilität:** Ab Version 1.0.0 funktionieren innerhalb einer Hauptversion bestehende Felder und Adressen weiter. Neue freiwillige
 Felder können in Anfragen und Antworten dazukommen. Ignoriere deshalb Felder in Antworten, die du nicht kennst.

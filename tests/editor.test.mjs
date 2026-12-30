@@ -1,4 +1,4 @@
-// Runs the list editor in a real browser. Needs playwright-core and Chrome, see CONTRIBUTING.md.
+// Runs the list editor and the API page in a real browser. Needs playwright-core and Chrome, see CONTRIBUTING.md.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -168,4 +168,35 @@ test('keeps the entries of a list that has disappeared', async () => {
   await page.waitForSelector('[data-restored]:not([hidden])');
   await save();
   assert.deepEqual(stored()[0].items.map((item) => item.name), ['Bread', 'Milk']);
+});
+
+test('tries out the API with a token', async () => {
+  await page.goto(`${ADMIN}?page=tokens`);
+  await page.fill('[name=name]', 'Test');
+  await page.click('[value=create-token]');
+  const token = await page.textContent('#token');
+  await page.goto(`${ADMIN}?page=api`);
+  const send = async (id) => {
+    await page.click(`#${id} [data-request] .actions button`);
+    await page.waitForFunction((name) => !document.querySelector(`#${name} [data-request] .actions button`).disabled, id);
+    return page.textContent(`#${id} [data-answer] .label`);
+  };
+  await page.click('#createList > summary');
+  assert.match(await send('createList'), /^401/);
+  await page.fill('[data-token]', token);
+  assert.match(await send('createList'), /^201/);
+  const { id } = JSON.parse(await page.textContent('#createList [data-answer] code'));
+  assert.equal(stored()[0].title, 'Groceries');
+
+  await page.selectOption('#createList select', { index: 1 });
+  await page.fill('#createList textarea', (await page.inputValue('#createList textarea')).replace('Milk', "Jo's milk"));
+  assert.match(await page.textContent('#createList [data-command]'), /-H 'Authorization: Bearer TOKEN'[\s\S]*Jo'\\''s milk/);
+  assert.ok(!(await page.content()).includes(token), 'the token is never shown');
+  await page.fill('#createList textarea', '{');
+  assert.match(await send('createList'), /^400/);
+
+  await page.click('#deleteList > summary');
+  await page.fill('#deleteList [name=id]', id);
+  assert.match(await send('deleteList'), /^204/);
+  assert.equal(stored().length, 0);
 });

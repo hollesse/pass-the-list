@@ -246,6 +246,31 @@ final class AdminTest extends ServerTestCase
         }
     }
 
+    public function testOnlyShowsTheApiDescriptionAfterSigningIn(): void
+    {
+        $secret = 'schema.org recipe';
+        $yaml = file_get_contents(dirname(__DIR__, 2) . '/openapi.yaml');
+        $pages = ['/admin/?page=api', '/admin/?page=api&file=openapi.yaml', '/versions/dev/src/openapi.php', '/versions/dev/src/docs.php'];
+        foreach ($pages as $page) {
+            self::assertStringNotContainsString($secret, $this->call('GET', $page)['body']);
+        }
+        $this->signUp();
+
+        $page = $this->open('api');
+        self::assertStringContainsString($secret, $page['body']);
+        foreach (['getLists', 'createList', 'deleteList', 'showList'] as $operation) {
+            self::assertStringContainsString("id=\"$operation\"", $page['body']);
+        }
+        self::assertStringContainsString('<code>items[].name</code></dt><dd><p class="note">string, min 1, max 100, <b>required</b>', $page['body']);
+        self::assertStringContainsString("connect-src 'self'", implode("\n", $page['headers']));
+        self::assertStringNotContainsString('connect-src', implode("\n", $this->open('lists')['headers']));
+
+        $file = $this->open('api&file=openapi.yaml');
+        self::assertSame($yaml, $file['body']);
+        self::assertContains('Content-Type: application/yaml; charset=utf-8', $file['headers']);
+        self::assertSame(200, $this->open('api&file=other')['status']);
+    }
+
     #[DataProvider('badTokens')]
     public function testRejectsBadTokenForms(array $fields): void
     {
