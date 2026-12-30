@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.1.0-alpha.4 (2026-12-30)
 
 - Updates from the settings page: it looks for a new version when you ask it to, checks its seal, tries it out and only then switches. `'updates' => false` in `config.php` turns this off. This version still has to be installed by FTP
 

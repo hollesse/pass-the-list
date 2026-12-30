@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Pass the List
-  version: 0.1.0-alpha.3
+  version: 0.1.0-alpha.4
   summary: Turn shopping lists into links for the Bring! shopping app
   description: |
     Send items with amounts and get back two links: the public page of the list and one that opens it in Bring!.
