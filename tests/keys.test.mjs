@@ -77,6 +77,9 @@ before(() => {
   cpSync('tools', join(repo, 'tools'), { recursive: true });
   cpSync('composer.json', join(repo, 'composer.json'));
   cpSync('tools/ptl-keys', tool);
+  // Never the real GitHub CLI. This one is only signed in if a test wants that.
+  writeFileSync(join(dir, 'fake/gh'), `#!/bin/sh\n[ "$1" = auth ] && exec test -e '${dir}/signed-in'\nprintf '%s\\n' "$@" > '${dir}/gh-call'\n`);
+  chmodSync(join(dir, 'fake/gh'), 0o755);
   if (process.platform === 'darwin') { // leaves the real clipboard alone, Linux has no such program
     writeFileSync(join(dir, 'fake/pbcopy'), '#!/bin/sh\ncat >/dev/null\n');
     chmodSync(join(dir, 'fake/pbcopy'), 0o755);
@@ -172,6 +175,21 @@ test('seals a version', async () => {
   assert.equal(update.match(/^file /gm).length, git('ls-files', 'app/versions/dev').split('\n').length);
   assert.match(await check('mac'), /Key list 1: genuine\n.*: valid\nv1\.0\.0: genuine\n/);
   refused(await run('mac', [['Your choice', '1']]), /already exists/);
+});
+
+test('starts the workflow with the GitHub CLI only after asking', async () => {
+  version('1.0.1', 'Small change');
+  writeFileSync(join(dir, 'signed-in'), '');
+  const steps = [['Your choice', '1'], ['Show all changes', 'no'], ['shall', 'yes'], ['Password of the seal key', SEAL]];
+  const no = await run('mac', [...steps, ['Start the workflow "Release"', 'no']]);
+  assert.match(no.output, /Then paste it here/);
+  assert.ok(!existsSync(join(dir, 'gh-call')));
+
+  const { output } = await run('mac', [...steps, ['Start the workflow "Release"', 'yes']]);
+  assert.match(output, /Started/);
+  assert.equal(readFileSync(join(dir, 'gh-call'), 'utf8'),
+    `workflow\nrun\nrelease.yml\n--repo\nhollesse/pass-the-list\n--ref\nmain\n--raw-field\nline=${found(output, 'ptl-seal')}\n`);
+  rmSync(join(dir, 'signed-in'));
 });
 
 test('refuses a wrong password and an answer other than yes', async () => {

@@ -87,7 +87,7 @@ Every release is sealed with a key that is not on GitHub. Only the maintainer ca
 1. Set the new version in `app/versions/dev/src/app.php` and `openapi.yaml`, change “Unreleased” in `CHANGELOG.md` to a
    heading such as `## 1.0.0 (2027-01-31)`, run `composer openapi` and push to `main`.
 2. Start `ptl-keys` and choose “Seal a version”. It shows all changes since the last sealed version and prints a line.
-3. Paste the line into the workflow “Release”. It checks the seal, runs the tests, creates the tag and publishes the
+3. Paste the line into the workflow “Release”, or let `ptl-keys` start it if the GitHub CLI `gh` is signed in. The workflow checks the seal, runs the tests, creates the tag and publishes the
    release with the ZIP file.
 
 `ptl-keys` runs on macOS and Linux and needs Git and OpenSSL 3. It only starts from a copy outside the repository. This

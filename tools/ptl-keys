@@ -6,8 +6,8 @@
 # - The reserve key only signs the key list, which says which seal key is valid. It is kept in a password manager,
 #   this program never writes it to disk.
 #
-# Start it without arguments from a copy outside the repository. It never changes anything on GitHub, it prints lines
-# to paste into the workflows "Release" and "Key list". These use the commands at the end of this file.
+# Start it without arguments from a copy outside the repository. It prints lines for the workflows "Release" and
+# "Key list", and starts these with the GitHub CLI if you want. They use the commands at the end of this file.
 #
 # Written for bash 3.2, the version macOS comes with.
 # shellcheck disable=SC1111,SC2015 # German quotation marks, and "a && b || stop"
@@ -18,7 +18,8 @@ unset GIT_DIR GIT_WORK_TREE
 
 REPO=${PTL_REPO:-git@github.com:hollesse/pass-the-list.git}
 REPO_WITHOUT_SSH=${PTL_REPO:-https://github.com/hollesse/pass-the-list.git}
-WEB=https://github.com/hollesse/pass-the-list
+PROJECT=hollesse/pass-the-list
+WEB=https://github.com/$PROJECT
 HOME_DIR=${PTL_HOME:-$HOME/.config/pass-the-list-keys}
 ROUNDS=1000000
 MIN_PASSWORD=16
@@ -257,6 +258,15 @@ show_line() { # line, workflow file, name of the workflow
     say 'The line is in your clipboard. It is not secret.' 'Die Zeile ist in deiner Zwischenablage. Sie ist nicht geheim.'
   else
     say 'Copy this line. It is not secret.' 'Kopiere diese Zeile. Sie ist nicht geheim.'
+  fi
+  if command -v gh >/dev/null && gh auth status >/dev/null 2>&1 &&
+    confirm "Start the workflow \"$3\" with this line now?" "Den Workflow „$3“ jetzt mit dieser Zeile starten?"; then
+    if gh workflow run "$2" --repo "$PROJECT" --ref main --raw-field "line=$1"; then
+      say 'Started. You can watch it here:' 'Gestartet. Hier kannst du zusehen:'
+      echo "$WEB/actions/workflows/$2"
+      return 0
+    fi
+    say 'That did not work.' 'Das hat nicht geklappt.'
   fi
   say "Then paste it here, \"Run workflow\" in \"$3\":" "Füge sie dann hier ein, „Run workflow“ bei „$3“:"
   echo "$WEB/actions/workflows/$2"
