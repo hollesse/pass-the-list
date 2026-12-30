@@ -13,7 +13,7 @@ const [origin, repo, tool] = [join(dir, 'origin'), join(dir, 'repo'), join(dir, 
 const SEAL = 'seal password 1234';
 const RESERVE = 'reserve password 1234';
 const env = {
-  ...process.env, PTL_REPO: origin, PTL_LANGUAGE: 'en', GIT_CONFIG_GLOBAL: '/dev/null',
+  ...process.env, PTL_REPO: origin, PTL_LANGUAGE: 'en', GIT_CONFIG_GLOBAL: '/dev/null', LANG: 'en_US.UTF-8',
   GIT_AUTHOR_NAME: 'Jo', GIT_AUTHOR_EMAIL: 'jo@example.org', GIT_COMMITTER_NAME: 'Jo', GIT_COMMITTER_EMAIL: 'jo@example.org',
   PATH: `${join(dir, 'fake')}:${process.env.PATH}`,
 };
@@ -266,7 +266,10 @@ test('notices a list that was changed or taken back', async () => {
   assert.match(await check('mac'), /Key list 3: genuine/);
 });
 
-test('speaks German', async () => {
-  const { output } = await run('mac', [['Deine Wahl', '2']], 'de_DE.UTF-8');
-  assert.match(output, /Schlüsselliste 3: echt/);
+test('asks for the language once and remembers it', async () => {
+  const german = await run('mac', [['Language:', '2'], ['Deine Wahl', '2']], '');
+  assert.match(german.output, /Schlüsselliste 3: echt/);
+  const english = await run('mac', [['Deine Wahl', '8'], ['Sprache:', '1'], ['Your choice', '2']], '');
+  assert.match(english.output, /Key list 3: genuine/);
+  assert.match((await run('mac', [['Your choice', '']], '')).output, /Seal a version/);
 });

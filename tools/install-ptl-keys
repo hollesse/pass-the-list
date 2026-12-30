@@ -5,7 +5,8 @@ set -euo pipefail
 source=$(cd "$(dirname "$0")" && pwd)/ptl-keys
 target=$HOME/.local/bin/ptl-keys
 
-case "${PTL_LANGUAGE:-${LANGUAGE:-${LANG:-en}}}" in de*) german=1 ;; *) german= ;; esac
+settings=${PTL_HOME:-$HOME/.config/pass-the-list-keys}
+case "${PTL_LANGUAGE:-$(cat "$settings/language" 2>/dev/null || echo "${LANG:-en}")}" in de*) german=1 ;; *) german= ;; esac
 say() { if [ -n "$german" ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi; } # English, German
 confirm() { # question in English, German
   local answer

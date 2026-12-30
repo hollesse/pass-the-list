@@ -28,7 +28,9 @@ KEY_PATTERN='MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAE[A-Za-z0-9+/]{128}' # public key on
 
 # --- Output and input -------------------------------------------------------------------------------------------------
 
-case "${PTL_LANGUAGE:-${LANGUAGE:-${LANG:-en}}}" in de*) GERMAN=1 ;; *) GERMAN= ;; esac
+LANGUAGE_FILE=$HOME_DIR/language
+use_language() { case "$1" in de*) GERMAN=1 ;; *) GERMAN= ;; esac; }
+use_language "${PTL_LANGUAGE:-$(cat "$LANGUAGE_FILE" 2>/dev/null || echo "${LANG:-en}")}"
 t() { if [ -n "$GERMAN" ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; } # English, German
 say() { t "$1" "$2"; echo; }
 die() { { echo; say "$1" "$2"; } >&2; exit 1; }
@@ -551,6 +553,14 @@ check_all() {
   [ $bad = 0 ] || { echo; say 'The updater installs none of the versions without a valid seal.' 'Versionen ohne gültiges Siegel installiert der Updater nicht.'; }
 }
 
+choose_language() { # is remembered for the next start
+  printf '\n1  English\n2  Deutsch\n'
+  ask 'Language:' 'Sprache:'
+  case "$REPLY" in 1) REPLY=en ;; 2) REPLY=de ;; *) return 0 ;; esac
+  printf '%s\n' "$REPLY" | store language
+  use_language "$REPLY"
+}
+
 menu() {
   local here
   here=$(cd "$(dirname "$0")" && pwd)
@@ -560,15 +570,21 @@ menu() {
       "Bitte starte eine Kopie außerhalb des Repos, damit niemand dieses Programm über das Repo verändern kann. So installierst du sie:
   $here/install-ptl-keys"
   fi
+  [ -n "${PTL_LANGUAGE:-}" ] || [ -f "$LANGUAGE_FILE" ] || choose_language
   title 'Pass the List: keys' 'Pass the List: Schlüssel'
   say 'Reading the repository ...' 'Lese das Repo ...'
   fetch
+  choose_task
+}
+
+choose_task() {
   if [ ! -f "$HOME_DIR/seal.key" ] || [ ! -f "$HOME_DIR/keys.txt" ]; then
     echo
     say '1  Set up for the first time' '1  Zum ersten Mal einrichten'
     say '2  Take over keys from another device' '2  Schlüssel von einem anderen Gerät übernehmen'
+    say '3  Change the language (Sprache ändern)' '3  Sprache ändern (change the language)'
     ask 'Your choice:' 'Deine Wahl:'
-    case "$REPLY" in 1) setup ;; 2) import_device ;; *) exit 0 ;; esac
+    case "$REPLY" in 1) setup ;; 2) import_device ;; 3) choose_language; choose_task ;; esac
     return
   fi
   say "Key list: $(own_number) on this device, $PUBLISHED on GitHub" "Schlüsselliste: $(own_number) auf diesem Gerät, $PUBLISHED bei GitHub"
@@ -581,6 +597,7 @@ menu() {
   say '5  Replace the seal key' '5  Siegelschlüssel austauschen'
   say '6  Replace the reserve key' '6  Reserveschlüssel austauschen'
   say '7  Emergency: revoke the seal key' '7  Notfall: Siegelschlüssel sperren'
+  say '8  Change the language (Sprache ändern)' '8  Sprache ändern (change the language)'
   ask 'Your choice:' 'Deine Wahl:'
   case "$REPLY" in
     1) seal ;;
@@ -590,6 +607,7 @@ menu() {
     5) replace_seal_key '' ;;
     6) replace_reserve_key ;;
     7) replace_seal_key emergency ;;
+    8) choose_language; choose_task ;;
   esac
 }
 
