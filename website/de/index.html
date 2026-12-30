@@ -22,7 +22,7 @@
 <header class="band sun">
   <nav class="nav" aria-label="Hauptnavigation">
     <a class="brand" href="./"><img src="../logo.svg" alt="" width="40" height="40">Pass the List</a>
-    <a href="#how">So geht’s</a><a href="#features">Funktionen</a><a href="#installation">Installation</a><a href="https://github.com/hollesse/pass-the-list">GitHub</a>
+    <a href="#how">So geht’s</a><a href="#features">Funktionen</a><a href="#installation">Installation</a><a href="#updates">Updates</a><a href="https://github.com/hollesse/pass-the-list">GitHub</a>
     <details class="lang"><summary aria-label="Sprache: de"><img src="../flag-de.svg" alt="" width="21" height="14">de</summary><div><a href="../" lang="en" hreflang="en" aria-label="English"><img src="../flag-en.svg" alt="" width="21" height="14">en</a><a href="./" lang="de" hreflang="de" aria-label="Deutsch" aria-current="page"><img src="../flag-de.svg" alt="" width="21" height="14">de</a></div></details>
   </nav>
   <div class="split">
@@ -112,7 +112,7 @@ Content-Type: application/json
         <li>Öffne den Ordner im Browser und lege dein Admin-Konto an. Der Einrichtungscode steht in der Datei <code>data/setup-code.php</code>.</li>
         <li>Wähle „Neue Liste“ oder lege einen API-Token für deine App an.</li>
       </ol>
-      <p>Updates gehen mit einem Klick in den Einstellungen oder per FTP. Beide Wege und Hilfe bei Problemen stehen in der <a href="https://github.com/hollesse/pass-the-list/blob/main/README.de.md#aktualisieren">Anleitung</a>.</p>
+      <p>Klappt etwas nicht, hilft die <a href="https://github.com/hollesse/pass-the-list/blob/main/README.de.md#wenn-etwas-nicht-klappt">Anleitung</a>.</p>
     </div>
     <div class="stack">
       <h3>Apache</h3>
@@ -135,7 +135,30 @@ location ~ /(\.ht|pass-the-list/versions/) {
   </div>
 </section>
 
-<section class="band">
+<section class="band" id="updates">
+  <h2>Updates</h2>
+  <div class="split top">
+    <div class="stack"><h3>Mit einem Klick</h3>
+      <ol class="steps">
+        <li>Öffne in der Verwaltung die „Einstellungen“ und wähle „Nach Updates suchen“.</li>
+        <li>Gibt es eine neue Version, gib dein Passwort ein und wähle „Installieren“.</li>
+        <li>Lass die Seite offen, bis dort steht, dass das Update installiert ist.</li>
+      </ol>
+      <p>Listen, Tokens und Einstellungen bleiben. Funktioniert die neue Version auf deinem Webspace nicht, läuft die alte weiter. Ohne dich wird nichts installiert.</p>
+    </div>
+    <div class="stack"><h3>Per FTP</h3>
+      <ol class="steps">
+        <li>Lade <code>pass-the-list-v….zip</code> aus der <a href="https://github.com/hollesse/pass-the-list/releases">neuesten Version</a> herunter und entpacke die Datei.</li>
+        <li>Sichere den Ordner <code>data</code> von deinem Webspace.</li>
+        <li>Lade den Inhalt des Ordners <code>versions</code> in denselben Ordner auf deinem Webspace.</li>
+        <li>Lade danach alles andere hoch und überschreibe vorhandene Dateien. Führe Ordner zusammen, statt sie zu ersetzen: In <code>data</code> liegen deine Listen.</li>
+      </ol>
+      <p>Das geht immer, auch wenn die Einstellungen ein Update nicht installieren können. Mehr dazu und den Weg zurück zeigt die <a href="https://github.com/hollesse/pass-the-list/blob/main/README.de.md#aktualisieren">Anleitung</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band sun">
   <div class="split top">
     <h2>Gut zu wissen</h2>
     <ul class="list">

@@ -22,7 +22,7 @@
 <header class="band sun">
   <nav class="nav" aria-label="Main navigation">
     <a class="brand" href="./"><img src="logo.svg" alt="" width="40" height="40">Pass the List</a>
-    <a href="#how">How it works</a><a href="#features">Features</a><a href="#installation">Installation</a><a href="https://github.com/hollesse/pass-the-list">GitHub</a>
+    <a href="#how">How it works</a><a href="#features">Features</a><a href="#installation">Installation</a><a href="#updates">Updates</a><a href="https://github.com/hollesse/pass-the-list">GitHub</a>
     <details class="lang"><summary aria-label="Language: en"><img src="flag-en.svg" alt="" width="21" height="14">en</summary><div><a href="./" lang="en" hreflang="en" aria-label="English" aria-current="page"><img src="flag-en.svg" alt="" width="21" height="14">en</a><a href="de/" lang="de" hreflang="de" aria-label="Deutsch"><img src="flag-de.svg" alt="" width="21" height="14">de</a></div></details>
   </nav>
   <div class="split">
@@ -111,7 +111,7 @@ Content-Type: application/json
         <li>Open the folder in your browser and create your admin account. The setup code is in the file <code>data/setup-code.php</code>.</li>
         <li>Choose “New list”, or create an API token for your app.</li>
       </ol>
-      <p>Updates work with a click on the settings page or by FTP. Both ways and what helps with problems are described in the <a href="https://github.com/hollesse/pass-the-list#updating">readme</a>.</p>
+      <p>If something does not work, the <a href="https://github.com/hollesse/pass-the-list#if-something-does-not-work">readme</a> helps.</p>
     </div>
     <div class="stack">
       <h3>Apache</h3>
@@ -134,7 +134,30 @@ location ~ /(\.ht|pass-the-list/versions/) {
   </div>
 </section>
 
-<section class="band">
+<section class="band" id="updates">
+  <h2>Updates</h2>
+  <div class="split top">
+    <div class="stack"><h3>With a click</h3>
+      <ol class="steps">
+        <li>Open “Settings” on the admin page and choose “Look for updates”.</li>
+        <li>If there is a new version, enter your password and choose “Install”.</li>
+        <li>Keep the page open until it says that the update is installed.</li>
+      </ol>
+      <p>Your lists, tokens and settings stay. If the new version does not work on your web hosting, the old one keeps running. Nothing is installed without you.</p>
+    </div>
+    <div class="stack"><h3>By FTP</h3>
+      <ol class="steps">
+        <li>Download <code>pass-the-list-v….zip</code> from the <a href="https://github.com/hollesse/pass-the-list/releases">latest release</a> and unpack it.</li>
+        <li>Make a copy of the folder <code>data</code> on your web hosting.</li>
+        <li>Upload the content of the folder <code>versions</code> into the same folder on your web hosting.</li>
+        <li>Then upload everything else and overwrite existing files. Merge folders, do not replace them: your lists are in <code>data</code>.</li>
+      </ol>
+      <p>This always works, even if the settings page cannot install an update. The <a href="https://github.com/hollesse/pass-the-list#updating">readme</a> has more details and shows how to go back.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band sun">
   <div class="split top">
     <h2>Good to know</h2>
     <ul class="list">
