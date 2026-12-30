@@ -138,7 +138,9 @@ function listsPage(): string
     return "<div class=\"actions\"><a class=\"button primary\" href=\"$new\">{$t['newList']}</a></div>\n$lists";
 }
 
-/** One field per entry. The script adds fields with Enter and turns pasted lines into entries. */
+const ITEM_LABELS = ['amount' => 'amount', 'name' => 'item', 'note' => 'note'];
+
+/** Amount, name and note of each item, and a field for new ones. The script splits what is typed or pasted there. */
 function editPage(string $hidden, array $draft): string
 {
     $t = texts();
@@ -155,15 +157,18 @@ function editPage(string $hidden, array $draft): string
     foreach (LANGUAGE_NAMES as $code => $name) {
         $languages .= "<option value=\"$code\"" . ($draft['language'] === $code ? ' selected' : '') . ">$name</option>";
     }
-    $rows = implode("\n", array_map(editRow(...), $draft['lines']));
-    $template = editRow('');
+    $rows = implode("\n", array_map(editRow(...), $draft['items']));
+    $template = editRow(['amount' => '', 'name' => '', 'note' => '']);
+    $heads = implode('', array_map(fn ($label) => '<span>' . h(text($label)) . '</span>', ITEM_LABELS));
+    $pattern = h(linePattern());
     $max = MAX_ITEMS;
     return <<<HTML
-    <form class="stack" method="post" action="$action" data-editor data-max="$max">
+    <form class="stack" method="post" action="$action" data-editor data-max="$max" data-pattern="$pattern">
       $hidden<input type="hidden" name="id" value="$id">
       <label class="field">{$t['title']}<input name="title" value="$title" required maxlength="120" autocomplete="off" placeholder="{$t['titleExample']}"></label>
-      <div>
+      <div class="lines">
         <h2 class="label" id="items">{$t['items']}</h2>
+        <div class="heads" aria-hidden="true">$heads</div>
         <ul class="rows" aria-labelledby="items">
     $rows
         </ul>
@@ -183,13 +188,18 @@ function editPage(string $hidden, array $draft): string
     HTML;
 }
 
-function editRow(string $line): string
+/** What was read from a line, in fields that can be corrected. */
+function editRow(array $item): string
 {
-    $line = h($line);
-    $label = h(text('item'));
+    $fields = '';
+    foreach (['amount', 'name', 'note'] as $key) {
+        $value = h($item[$key]);
+        $label = h(text(ITEM_LABELS[$key]));
+        $required = $key === 'name' ? ' required' : '';
+        $fields .= "<input name=\"{$key}s[]\" value=\"$value\"$required maxlength=\"200\" autocomplete=\"off\" enterkeyhint=\"done\" placeholder=\"$label\" aria-label=\"$label\">";
+    }
     $remove = h(text('remove'));
-    return "<li><input name=\"items[]\" value=\"$line\" maxlength=\"200\" autocomplete=\"off\" enterkeyhint=\"done\" aria-label=\"$label\">"
-        . "<button class=\"button danger\" type=\"button\" data-remove aria-label=\"$remove\">" . TRASH_ICON . '</button></li>';
+    return "<li>$fields<button class=\"button danger\" type=\"button\" data-remove aria-label=\"$remove\">" . TRASH_ICON . '</button></li>';
 }
 
 function tokensPage(string $hidden, ?string $newToken): string

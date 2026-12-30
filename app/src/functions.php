@@ -196,20 +196,24 @@ function unitForSum(float $sum, array $units, string $language): string
 }
 
 /**
- * Splits a typed line into amount, name and note, the opposite of ingredientLine().
- *
- * @return array{name: string, amount: string, note: string}
+ * Splits a typed line into amount, name and note. The script of the admin page uses the same pattern, so it only
+ * contains what PHP and JavaScript both understand.
  */
-function parseLine(string $line): array
+function linePattern(): string
 {
-    $line = preg_replace('/^[-–•*·]\s+/u', '', $line);
     $fraction = '[½⅓⅔¼¾⅕⅙⅛⅜⅝⅞]';
     $one = "(?:\d+\s+\d+[\/⁄]\d+|\d+(?:[.,\/⁄]\d+)?(?:\s?$fraction)?|$fraction)"; // 2, 1.5, 1/2, 1 1/2, 1½
     $number = "$one(?:\s?[-–]\s?$one|\s(?:to|bis)\s$one)?";
     $unit = '(?:' . implode('|', array_map(fn ($unit) => preg_quote($unit, '/'), array_merge(...array_merge(...array_values(UNITS))))) . ')\.?(?=\s)';
     // A size may follow the unit: 1 can (400 g) tomatoes. "of" is left out: 2 cloves of garlic. The name has to start with a letter, so "3.5 % milk" stays whole.
     $amount = "(?:(?<amount>$number\s?$unit(?:\s\([^()]+\)(?=\s))?)(?:\s+of(?=\s))?|(?<count>$number))\s+(?=\p{L})";
-    preg_match("/^(?:$amount)?(?<name>.+?)(?:\s+\((?<note>[^()]+)\))?$/iu", $line, $m);
+    return "^(?:[-–•*·]\s+)?(?:$amount)?(?<name>.+?)(?:\s+\((?<note>[^()]+)\))?$";
+}
+
+/** @return array{name: string, amount: string, note: string} the opposite of ingredientLine() */
+function parseLine(string $line): array
+{
+    preg_match('/' . linePattern() . '/iu', $line, $m);
     return ['name' => $m['name'] ?? $line, 'amount' => ($m['amount'] ?? '') ?: ($m['count'] ?? ''), 'note' => trim($m['note'] ?? '')];
 }
 

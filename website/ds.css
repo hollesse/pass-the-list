@@ -53,11 +53,14 @@ button.button.danger.solid{background:var(--tomato);color:var(--bg)}
 .row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px} .row .field{flex:1 1 180px} .row .field:first-of-type{flex-grow:3}
 /* Rows: a list that can be edited, with a field for the next entry */
 .rows{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.rows li,.add{display:flex;gap:8px}
-.rows input,.add input{flex:1;height:48px;padding:8px 14px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit}
-.add input{border-color:var(--ink)} .add input::placeholder{color:var(--muted);opacity:1}
+.add{display:flex;gap:8px}
+.rows li,.heads{display:grid;grid-template-columns:minmax(90px,1fr) 3fr 2fr 48px;gap:8px}
+.heads{margin-bottom:4px;color:var(--muted);font-size:15px} .lines:not(:has(li)) .heads{display:none}
+.rows input,.add input{flex:1;min-width:0;height:48px;padding:8px 14px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit}
+.add input{border-color:var(--ink)} .add input::placeholder{color:var(--muted);opacity:1} .rows input::placeholder{color:#0000}
 .rows .button,.add .button{flex:none} .rows button.button{width:48px;padding:0;justify-content:center;border-color:#0000}
 .rows:not(:empty)+.add{margin-top:8px} .add+.note{margin-top:8px}
+@media(max-width:620px){.heads{display:none} .rows{gap:16px} .rows li{grid-template-columns:112px 1fr 48px} .rows input:nth-of-type(3){grid-area:2/1/auto/3} .rows input::placeholder{color:var(--muted);opacity:1}}
 h2.label{font-size:inherit;line-height:inherit;letter-spacing:0}
 /* Copy: a value to take along */
 .copy{display:flex;flex-wrap:wrap;align-items:center;gap:12px} .copy code{flex:1 1 260px;font-weight:400}

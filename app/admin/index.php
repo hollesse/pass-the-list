@@ -159,26 +159,43 @@ function showEditor(string $session): never
     showPage($session, 'edit', draft: [
         'id' => $list['id'] ?? '',
         'title' => $list['title'] ?? '',
-        'lines' => array_map(ingredientLine(...), $list['items'] ?? []),
+        'items' => $list['items'] ?? [],
         'days' => $list ? 'keep' : '7',
         'expires' => $list['expires'] ?? null,
         'language' => $list['language'] ?? language(),
     ]);
 }
 
+/** The items from the form. Lines in the field for new items are split here if that has not happened in the browser. */
+function enteredItems(): array
+{
+    $texts = fn (string $name) => array_map(
+        fn ($text) => is_string($text) ? trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', $text)) : '',
+        array_values((array) ($_POST[$name] ?? [])),
+    );
+    [$amounts, $notes] = [$texts('amounts'), $texts('notes')];
+    $items = [];
+    foreach ($texts('names') as $i => $name) {
+        $items[] = ['name' => $name, 'amount' => $amounts[$i] ?? '', 'note' => $notes[$i] ?? ''];
+    }
+    array_push($items, ...array_map(parseLine(...), $texts('items')));
+    return array_values(array_filter($items, fn ($item) => implode('', $item) !== ''));
+}
+
 /** Stores the list from the form, or shows the form again with an explanation and everything that was entered. */
 function saveEditor(string $session): never
 {
     $list = loadList(field('id'));
-    $lines = array_filter(array_map('strval', array_filter((array) ($_POST['items'] ?? []), 'is_string')), fn ($line) => trim($line) !== '');
-    $clean = array_map(fn ($line) => shortText($line, 200), $lines);
+    $items = enteredItems();
+    $isFine = fn (array $item) => in_array($item, $list['items'] ?? [], true) // merged notes from the API may be longer
+        || !array_filter($item, fn ($text) => $text !== '' && shortText($text, 200) === null);
     $title = shortText(field('title'), 120);
     $days = field('days');
     $language = field('language');
     $error = match (true) {
         !$list && field('id') !== '' => 'listGone',
-        $title === null || !$lines => 'incomplete',
-        in_array(null, $clean, true) || count($lines) > MAX_ITEMS => 'tooLong',
+        $title === null || !$items || in_array('', array_column($items, 'name'), true) => 'incomplete',
+        count($items) > MAX_ITEMS || array_filter($items, $isFine) !== $items => 'tooLong',
         !in_array($days, array_map('strval', LIST_DAYS), true) && !($list && $days === 'keep') => 'failed',
         !in_array($language, LANGUAGES, true) => 'failed',
         default => null,
@@ -187,16 +204,13 @@ function saveEditor(string $session): never
         showPage($session, 'edit', draft: [
             'id' => $list['id'] ?? '',
             'title' => field('title'),
-            'lines' => $lines,
+            'items' => $items,
             'days' => $days === 'keep' && !$list ? '7' : $days,
             'expires' => $list['expires'] ?? null,
             'language' => $language,
         ], error: $error);
     }
 
-    // Lines that were not changed keep what the API said about them.
-    $known = array_column(array_map(fn ($item) => [ingredientLine($item), $item], $list['items'] ?? []), 1, 0);
-    $items = array_values(array_map(fn ($line) => $known[$line] ?? parseLine($line), $clean));
     if ($list) {
         $expires = $days === 'keep' ? $list['expires'] : time() + (int) $days * 86400;
         $done = saveList(['title' => $title, 'items' => $items, 'expires' => $expires, 'language' => $language] + $list);

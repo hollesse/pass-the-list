@@ -372,7 +372,9 @@ final class AdminTest extends ServerTestCase
         $items = [['name' => 'Rocket', 'amount' => 2, 'unit' => 'handfuls'], ['name' => 'Milk']];
         $id = $this->call('POST', '/api/lists.php', ['title' => 'Dinner', 'items' => $items], 'Bearer ' . $this->storeToken(null))['json']['id'];
         $before = $this->stored(glob($this->data('list-*'))[0]);
-        self::assertStringContainsString('value="2 handfuls Rocket"', $this->open("edit&id=$id")['body']);
+        $page = $this->open("edit&id=$id")['body'];
+        self::assertStringContainsString('name="amounts[]" value="2 handfuls"', $page);
+        self::assertStringContainsString('name="names[]" value="Rocket"', $page);
 
         $this->saveList(['id' => $id, 'title' => 'Supper', 'items' => ['2 handfuls Rocket', '3 eggs'], 'days' => 'keep']);
         $after = $this->stored(glob($this->data('list-*'))[0]);
@@ -383,6 +385,39 @@ final class AdminTest extends ServerTestCase
         self::assertEqualsWithDelta(time() + 30 * 86400, $this->stored(glob($this->data('list-*'))[0])['expires'], 5);
         self::assertCount(1, glob($this->data('list-*')));
         self::assertSame([], glob($this->data('tmp-*')));
+    }
+
+    public function testStoresWhatWasCorrectedInTheFields(): void
+    {
+        $this->signUp();
+        $this->saveList([
+            'title' => 'Dinner',
+            'names' => [' Milk ', '', '2 Minute Noodles', ['x']],
+            'amounts' => ['a  little', '', '', '1'],
+            'notes' => ['oat', ' '],
+            'items' => ['2 cans beans'],
+            'days' => '1',
+        ]);
+        self::assertSame([], glob($this->data('list-*')), 'An amount without an item is not dropped silently');
+
+        $this->saveList(['title' => 'Dinner', 'names' => [' Milk ', '', '2 Minute Noodles'], 'amounts' => ['a  little', '', ''], 'notes' => ['oat', ' '], 'items' => ['2 cans beans'], 'days' => '1']);
+        self::assertSame([
+            ['name' => 'Milk', 'amount' => 'a little', 'note' => 'oat'],
+            ['name' => '2 Minute Noodles', 'amount' => '', 'note' => ''],
+            ['name' => 'beans', 'amount' => '2 cans', 'note' => ''],
+        ], $this->stored(glob($this->data('list-*'))[0])['items']);
+    }
+
+    public function testLongNotesFromTheApiDoNotPreventSaving(): void
+    {
+        $this->signUp();
+        $items = array_map(fn ($letter) => ['name' => 'Milk', 'note' => str_repeat($letter, 150)], ['a', 'b']);
+        $id = $this->call('POST', '/api/lists.php', ['title' => 'Dinner', 'items' => $items], 'Bearer ' . $this->storeToken(null))['json']['id'];
+        $note = $this->stored(glob($this->data('list-*'))[0])['items'][0]['note'];
+
+        $answer = $this->saveList(['id' => $id, 'title' => 'Supper', 'names' => ['Milk'], 'amounts' => [''], 'notes' => [$note], 'days' => 'keep']);
+        self::assertSame(303, $answer['status']);
+        self::assertSame($note, $this->stored(glob($this->data('list-*'))[0])['items'][0]['note']);
     }
 
     #[DataProvider('badLists')]
@@ -401,8 +436,10 @@ final class AdminTest extends ServerTestCase
     {
         return [
             'no title' => [['title' => ''], 'value="Crisps &lt;b&gt;"'],
-            'no items' => [['items' => [' ']], 'Please enter a name and at least one item.'],
-            'items are not a list' => [['items' => 'x', 'title' => ''], 'Please enter a name and at least one item.'],
+            'no items' => [['items' => [' ']], 'Please enter a name for the list and at least one item.'],
+            'items are not a list' => [['items' => 'x', 'title' => ''], 'Please enter a name for the list and at least one item.'],
+            'amount without an item' => [['names' => [''], 'amounts' => ['2 kg']], 'name="amounts[]" value="2 kg"'],
+            'long note' => [['names' => ['Milk'], 'notes' => [str_repeat('a', 201)]], 'At most 200 items'],
             'long item' => [['items' => [str_repeat('a', 201)]], 'At most 200 items'],
             'too many items' => [['items' => array_fill(0, 201, 'a')], 'At most 200 items'],
             'other duration' => [['days' => '31'], 'That did not work'],

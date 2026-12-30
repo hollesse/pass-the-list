@@ -84,8 +84,9 @@ The settings page shows which version is running. The [changelog](CHANGELOG.md) 
 
 ## Sharing a list
 
-1. Choose “New list” on the admin page and enter the items, for example `500 g carrots (fresh)`. If you paste several
-   lines, each one becomes an item. Common English and German units are recognised, such as `g`, `tbsp`, `cups`, `lb`
+1. Choose “New list” on the admin page and enter the items, for example `500 g carrots (fresh)`. Each entry is
+   split into amount, item and note, and you can correct every part. If you paste several lines, each one becomes an
+   item. Common English and German units are recognised, such as `g`, `tbsp`, `cups`, `lb`
    or `cans`.
 2. Save the list and choose “Share”.
 
