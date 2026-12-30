@@ -19,7 +19,8 @@ $info = array_map(h(...), describeList($list, $base));
 $share = shareButton($list['title'], $info['url']);
 $preview = h(preview($list['items']));
 $image = h("$base/assets/share.png");
-$projectUrl = PROJECT_URL . (language() === 'de' ? 'de/' : '');
+$projectUrl = projectUrl();
+$version = VERSION;
 $brand = brand('../');
 $t = texts();
 $rows = implode("\n", array_map(function (array $item): string {
@@ -59,6 +60,6 @@ HTML, <<<HTML
 <meta property="og:url" content="{$info['url']}">
 <meta property="og:image" content="$image">
 <script type="application/ld+json">$recipe</script>
-<script src="../assets/share.js" defer></script>
+<script src="../assets/share.js?v=$version" defer></script>
 
 HTML);

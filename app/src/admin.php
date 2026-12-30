@@ -97,6 +97,7 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
     ));
     $brand = brand('../');
     $icon = MENU_ICON;
+    $version = VERSION;
     $languages = languageMenu();
 
     $heading = $t[$page === 'edit' && $draft['id'] === '' ? 'newList' : $page];
@@ -117,7 +118,7 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
       $content
     </main>
     $dialog
-    HTML, "<script src=\"../assets/share.js\" defer></script>\n<script src=\"../assets/admin.js\" defer></script>\n");
+    HTML, "<script src=\"../assets/share.js?v=$version\" defer></script>\n<script src=\"../assets/admin.js?v=$version\" defer></script>\n");
 }
 
 function listsPage(): string
@@ -163,7 +164,8 @@ function editPage(string $hidden, array $draft): string
     $pattern = h(linePattern());
     $max = MAX_ITEMS;
     return <<<HTML
-    <form class="stack" method="post" action="$action" data-editor data-max="$max" data-pattern="$pattern">
+    <form class="stack" method="post" action="$action" data-editor data-max="$max" data-too-many="{$t['tooLong']}" data-pattern="$pattern">
+      <p class="message" role="status" data-restored hidden>{$t['restored']}</p>
       $hidden<input type="hidden" name="id" value="$id">
       <label class="field">{$t['title']}<input name="title" value="$title" required maxlength="120" autocomplete="off" placeholder="{$t['titleExample']}"></label>
       <div class="lines">

@@ -65,7 +65,8 @@ function setup(bool $isPost): never
     $password = field('password');
     $error = null;
     if ($isPost && isset($_POST['code'])) {
-        $given = preg_replace('/[^a-f0-9]/', '', strtolower(field('code')));
+        // The whole line of the file is fine too.
+        $given = preg_replace('/^.*:|[^a-f0-9]/s', '', strtolower(field('code')));
         $error = match (true) {
             !mayTry() => 'tooMany',
             !hash_equals(str_replace('-', '', $code), $given) => 'wrongCode',
@@ -105,6 +106,9 @@ function login(array $account, bool $isPost): never
             startSession($account);
             redirect();
         }
+    }
+    if ($isPost && field('action') === 'save-list') {
+        $error = 'signInAgain'; // the script has kept the entries
     }
     $t = texts();
     $name = h(field('user'));
@@ -169,10 +173,7 @@ function showEditor(string $session): never
 /** The items from the form. Lines in the field for new items are split here if that has not happened in the browser. */
 function enteredItems(): array
 {
-    $texts = fn (string $name) => array_map(
-        fn ($text) => is_string($text) ? trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', $text)) : '',
-        array_values((array) ($_POST[$name] ?? [])),
-    );
+    $texts = fn (string $name) => array_map(cleanText(...), array_values((array) ($_POST[$name] ?? [])));
     [$amounts, $notes] = [$texts('amounts'), $texts('notes')];
     $items = [];
     foreach ($texts('names') as $i => $name) {
@@ -187,15 +188,17 @@ function saveEditor(string $session): never
 {
     $list = loadList(field('id'));
     $items = enteredItems();
-    $isFine = fn (array $item) => in_array($item, $list['items'] ?? [], true) // merged notes from the API may be longer
-        || !array_filter($item, fn ($text) => $text !== '' && shortText($text, 200) === null);
+    $tooLong = array_filter(['name', 'amount', 'note'], fn ($key) => array_filter(
+        array_diff(array_column($items, $key), ['', ...array_column($list['items'] ?? [], $key)]), // merged notes from the API may be longer
+        fn ($text) => shortText($text, 200) === null,
+    ));
     $title = shortText(field('title'), 120);
     $days = field('days');
     $language = field('language');
     $error = match (true) {
         !$list && field('id') !== '' => 'listGone',
         $title === null || !$items || in_array('', array_column($items, 'name'), true) => 'incomplete',
-        count($items) > MAX_ITEMS || array_filter($items, $isFine) !== $items => 'tooLong',
+        count($items) > MAX_ITEMS || $tooLong => 'tooLong',
         !in_array($days, array_map('strval', LIST_DAYS), true) && !($list && $days === 'keep') => 'failed',
         !in_array($language, LANGUAGES, true) => 'failed',
         default => null,

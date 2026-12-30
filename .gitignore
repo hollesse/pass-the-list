@@ -2,3 +2,4 @@
 /app/data/*.php
 /vendor/
 /.phpunit.cache/
+/node_modules/

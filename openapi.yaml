@@ -10,9 +10,11 @@ info:
     It expires after the chosen time. The API requires a token,
     which you create on the admin page.
 
-    Any request can also be answered with 405 (method not allowed, see the `Allow` header) or
+    Any request to the API can also be answered with 405 (method not allowed, see the `Allow` header) or
     500 (internal error), both as defined in RFC 9457. Within a major version, new optional fields
-    may be added. Ignore response fields that you do not know.
+    and new values for `language` may be added. Ignore response fields that you do not know. The recognised
+    units and the wording of merged entries and error messages may change, so rely on the status and on
+    `errors[].pointer`.
   license:
     name: MIT
     identifier: MIT
@@ -217,7 +219,9 @@ components:
       type: string
       enum: [en, de]
       default: en
-      description: Language of the texts around the list on its public page. It is the same for everybody.
+      description: |
+        Language of the public page, the same for everybody. It also decides the plural of units that exist in
+        several languages, such as Tube. Best always send it.
     Item:
       type: object
       additionalProperties: false

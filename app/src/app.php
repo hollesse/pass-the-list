@@ -63,7 +63,8 @@ function writeEntry(string $file, array $entry): bool
 /** Only succeeds if the file does not exist yet. */
 function createEntry(string $file, array $entry): bool
 {
-    $content = GUARD . json_encode($entry, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    // Without < and >, so that PHP finds no code in the texts.
+    $content = GUARD . json_encode($entry, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
     $handle = @fopen($file, 'x');
     if (!$handle) {
         return false;
@@ -127,15 +128,21 @@ function listFile(string $id): string
     return dataFile('list-' . hash('sha256', $id));
 }
 
-/** Reads a stored list. An expired one is deleted on this occasion, so no cron job is needed. */
+/**
+ * Reads a stored list. An expired one is deleted on this occasion, so no cron job is needed. Fields that older versions
+ * did not store get their default here.
+ */
 function readList(string $file): ?array
 {
     $list = readEntry($file);
-    if ($list && $list['expires'] <= time()) {
+    if (!isset($list['expires'])) {
+        return null;
+    }
+    if ($list['expires'] <= time()) {
         @unlink($file);
         return null;
     }
-    return $list;
+    return $list + ['language' => LANGUAGES[0]];
 }
 
 /** Error response as defined in RFC 9457. */

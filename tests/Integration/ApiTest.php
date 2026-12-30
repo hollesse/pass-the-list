@@ -233,6 +233,30 @@ final class ApiTest extends ServerTestCase
         ];
     }
 
+    /** The oldest format that has to be understood. New fields need a default in readList(). */
+    public function testReadsAListWithoutNewerFields(): void
+    {
+        $id = str_repeat('a', 32);
+        $list = ['id' => $id, 'title' => 'Old', 'items' => [['name' => 'Milk', 'amount' => '1 l', 'note' => '']], 'created' => time(), 'expires' => time() + 60];
+        $file = self::$dir . '/data/list-' . hash('sha256', $id) . '.php';
+        file_put_contents($file, "<?php exit; ?>\n" . json_encode($list));
+
+        self::assertStringContainsString('<html lang="en">', $this->call('GET', "/lists/?id=$id", null, null, language: 'de')['body']);
+        self::assertSame('en', $this->call('GET', '/api/lists.php', null, 'Bearer ' . $this->storeToken(null))['json']['lists'][0]['language']);
+
+        unset($list['expires']);
+        file_put_contents($file, "<?php exit; ?>\n" . json_encode($list));
+        self::assertSame(404, $this->call('GET', "/lists/?id=$id", null, null)['status']);
+        self::assertFileExists($file, 'Files that are not understood are not deleted');
+    }
+
+    public function testStoredTextContainsNoCode(): void
+    {
+        $this->call('POST', '/api/lists.php', ['title' => '<?php syntax error ('] + self::LIST);
+
+        self::assertSame(1, substr_count(file_get_contents(glob(self::$dir . '/data/list-*')[0]), '<'));
+    }
+
     public function testAMissingListFollowsTheBrowser(): void
     {
         self::assertStringContainsString('Diese Liste gibt es nicht mehr', $this->call('GET', '/lists/', null, null, language: 'de')['body']);

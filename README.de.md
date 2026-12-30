@@ -1,6 +1,6 @@
 <p align="center"><img src="website/logo.svg" width="112" alt="Logo von Bring Import"></p>
 <h1 align="center">Bring Import</h1>
-<p align="center">Teile Einkaufslisten, die andere mit einem Tipp in <a href="https://www.getbring.com">Bring!</a> übernehmen.</p>
+<p align="center">Teile Einkaufslisten, die andere mit einem Fingertipp in <a href="https://www.getbring.com">Bring!</a> übernehmen.</p>
 <p align="center"><a href="https://hollesse.github.io/bring-import/de/">Webseite</a> · <a href="openapi.yaml">API-Beschreibung</a> · <a href="README.md">English</a></p>
 
 In Bring! teilst du eine ganze Liste mit festen Leuten. Bring Import ist für alles andere: Stelle eine Liste
@@ -13,7 +13,7 @@ Auch Apps und Skripte können Listen anlegen, über eine kleine API.
 - Läuft auf einfachem Webspace mit PHP, mit Apache oder Nginx und ohne Datenbankserver
 - Kein Konto und kein Passwort von Bring! nötig
 - Jede App bekommt einen eigenen API-Token, mit oder ohne Ablaufdatum
-- Listen laufen von selbst ab, spätestens nach 30 Tagen
+- Listen laufen nach höchstens 30 Tagen von selbst ab, wenn du sie nicht verlängerst
 - Doppelte Artikel aus der API werden zusammengefasst
 - Jede Liste hat eine lesbare Seite, eine Verwaltung zeigt alle auf einen Blick und lässt sich abschalten
 
@@ -24,7 +24,8 @@ Du brauchst einen öffentlichen Webspace mit HTTPS und PHP ab 8.1.
 1. Lade `bring-import-v….zip` aus der [neuesten Version](https://github.com/hollesse/bring-import/releases/latest)
    herunter, nicht „Source code“, und entpacke die Datei.
 2. Lade den Ordner `bring-import` auf deinen Webspace, auch die versteckten Dateien `.htaccess`.
-3. Prüfe, ob PHP in den Ordner `data` schreiben darf.
+3. PHP muss in den Ordner `data` schreiben dürfen. Meistens geht das schon. Wenn nicht, siehst du es im nächsten
+   Schritt.
 4. Öffne `https://example.org/bring-import/admin/` und lege dein Admin-Konto an. Der Einrichtungscode steht auf dem
    Webspace in der Datei `data/setup-code.php`. So ist sicher, dass die Installation dir gehört.
 5. Wähle „Neue Liste“ oder lege einen API-Token für deine App an. Der Token wird nur einmal angezeigt.
@@ -49,7 +50,7 @@ location ~ \.php$ {
 }
 ```
 
-Beide Varianten werden automatisch getestet. Adressen müssen nicht umgeschrieben werden. Achte bei anderen
+Adressen müssen nicht umgeschrieben werden. Achte bei anderen
 Servern darauf, dass sie PHP-Dateien ausführen und nie als Text ausliefern.
 
 ### Hinter einem Proxy
@@ -64,8 +65,9 @@ Kopiere `config.sample.php` als `config.php` und trage ein:
 ### Aktualisieren
 
 1. Sichere den Ordner `data` und, falls vorhanden, `config.php`.
-2. Lade die neue Version über die alte. **Lösche den alten Ordner nicht vorher**, denn in `data` liegen dein Konto,
-   deine Tokens und deine Listen.
+2. Lösche im Ordner auf deinem Webspace alles **außer `data` und `config.php`**. In `data` liegen dein Konto, deine
+   Tokens und deine Listen.
+3. Lade die neue Version in denselben Ordner.
 
 Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Changelog](CHANGELOG.md) (auf Englisch).
 
@@ -75,7 +77,7 @@ Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Change
 | --- | --- |
 | „Bitte HTTPS benutzen“ oder Status 403 | Öffne die Adresse mit `https://` am Anfang. |
 | „Der Ordner data ist nicht beschreibbar“ | Gib PHP Schreibrechte für `data`, im Dateimanager deines Hosters oder per FTP. |
-| „Zu viele Versuche“ | Warte 15 Minuten oder lösche die Dateien `data/attempts-….php`. |
+| „Zu viele Versuche“ | Warte 15 Minuten oder lösche die Dateien `data/attempts-….php`. Erscheint es schon beim ersten Versuch, darf PHP nicht in `data` schreiben. |
 | Status 401 trotz richtigem Token | Prüfe, ob die versteckte Datei `.htaccess` hochgeladen ist (Apache). |
 | Bring! zeigt keine Zutaten | Der Server von Bring! muss die Seite öffnen können. Localhost, Heimnetze und Ordner mit Passwortschutz erreicht er nicht. |
 
@@ -83,11 +85,13 @@ Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Change
 
 1. Wähle in der Verwaltung „Neue Liste“ und gib die Artikel ein, zum Beispiel `500 g Karotten (frisch)`. Jeder
    Eintrag wird in Menge, Artikel und Hinweis aufgeteilt, und du kannst alles anpassen. Fügst du mehrere Zeilen ein,
-   wird jede ein eigener Artikel. Gängige deutsche und englische Einheiten werden erkannt, zum
-   Beispiel `g`, `EL`, `Dosen` oder `Bund`.
-2. Speichere die Liste und wähle „Teilen“.
+   wird jede ein eigener Artikel. Gängige deutsche und englische Einheiten werden erkannt, zum Beispiel
+   `g`, `EL`, `Dosen` oder `Bund`.
+2. Wähle, wie lange die Liste verfügbar ist (ohne Änderung 7 Tage), und die Sprache der Seite. Alle sehen die Seite
+   in dieser Sprache.
+3. Speichere die Liste und wähle „Teilen“. Am Handy öffnet sich das Teilen-Menü, am Computer wird der Link kopiert.
 
-Beim Bearbeiten bleibt der Link gleich. Wer die Liste schon in Bring! übernommen hat, bekommt Änderungen nicht mit.
+Beim Bearbeiten bleibt der Link gleich, und du kannst die Liste verlängern. Wer die Liste schon in Bring! übernommen hat, bekommt Änderungen nicht mit.
 
 ## API
 
@@ -121,25 +125,18 @@ Die Antwort enthält zwei Links:
 | `items[].unit` | nein | Freier Text wie `g` oder `ml`, nur zusammen mit `amount` |
 | `items[].note` | nein | Zusätzliche Angabe, zum Beispiel `frisch` |
 | `expiresInHours` | nein | 1 bis 720 (30 Tage), Standard 24 |
-| `language` | nein | Sprache der Seite, `de` oder `en`, Standard `en` |
+| `language` | nein | Sprache der Seite und der Mehrzahl von Einheiten, `de` oder `en`, Standard `en`. Am besten immer angeben |
 
-Kommt ein Artikel mehrfach vor, werden die Mengen addiert, auch bei Einzahl und Mehrzahl: 1 `Dose` und 1 `Dose`
-werden zu „2 Dosen“.
+Kommt ein Artikel mehrfach vor, werden gleiche Einheiten addiert, auch bei Einzahl und Mehrzahl: 1 `Dose` und
+1 `Dose` werden zu „2 Dosen“. Umgerechnet wird nicht: 1 `kg` und 500 `g` werden zu „1 kg (+ 500 g)“.
 
 Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) (auf Englisch).
 
 **Kompatibilität:** Innerhalb einer Hauptversion funktionieren bestehende Felder und Adressen weiter. Neue freiwillige
 Felder können in Anfragen und Antworten dazukommen. Ignoriere deshalb Felder in Antworten, die du nicht kennst.
-Unbekannte Felder in Anfragen werden abgelehnt, damit Tippfehler auffallen.
-
-## Die Seiten
-
-- **`lists/?id=…`** ist die öffentliche Seite einer Liste. Bring! liest sie, und Menschen sehen eine lesbare
-  Liste mit einem Knopf für Bring!.
-- **`admin/`** hat je eine Seite für die aktuellen Listen, die API-Tokens und die Einstellungen.
-
-Die Seite einer Liste hat die Sprache, die du für sie gewählt hast, egal wer sie öffnet. Die Verwaltung richtet sich
-nach dem Browser, bis du dort eine Sprache wählst.
+Unbekannte Felder in Anfragen werden abgelehnt, damit Tippfehler auffallen. Neue Sprachen und Einheiten können
+dazukommen, und der Wortlaut zusammengefasster Einträge und Fehlermeldungen kann sich ändern. Werte bei Fehlern
+deshalb den Status und `errors[].pointer` aus.
 
 ## Sicherheit
 
@@ -167,6 +164,7 @@ Betreibst du Bring Import, bist du dafür verantwortlich. Das wird gespeichert o
 - Cookies für die Anmeldung und die Sprache der Verwaltung, Besucher von Listen bekommen keins
 - nach einem Fehlversuch bei der Anmeldung ein Hash der IP-Adresse in `data/attempts-….php`, gelöscht bei einem der
   nächsten Versuche, und die IP-Adresse im Fehlerprotokoll von PHP
+- dein Benutzername, Anmeldesitzungen sowie die Namen der Tokens und wann sie zuletzt benutzt wurden
 - die Listen selbst, bis sie ablaufen
 
 Dein Webserver protokolliert möglicherweise zusätzlich jeden Aufruf, auch die Adressen der Listen. Die Seiten laden

@@ -16,17 +16,18 @@ const TEXTS = [
         'ingredient' => 'item', 'ingredients' => 'items', 'available' => 'available for another %s',
         'add' => 'Add to Bring!',
         'share' => 'Share', 'linkCopied' => 'Link copied', 'hint' => 'In Bring! you can deselect what you already have.',
-        'gone' => 'This list is no longer available', 'goneText' => 'Lists are only kept for a short time. Please create it again in the app it came from.',
+        'gone' => 'This list is no longer available', 'goneText' => 'Lists are only kept for a short time. Please ask the person who sent you the link.',
         'made' => 'Made with Bring Import', 'madeText' => 'Bring Import turns any shopping list into a page like this one, which you can share and add to the Bring! shopping app. It is free, open source and runs on your own web hosting.',
         'more' => 'Discover Bring Import',
         'delete' => 'Delete', 'cancel' => 'Cancel', 'admin' => 'Admin', 'menu' => 'Menu', 'signOut' => 'Sign out', 'settings' => 'Settings',
         'lists' => 'Lists', 'noLists' => 'No lists right now. Create one, or let an app send it to the API.',
         'newList' => 'New list', 'edit' => 'Edit list', 'change' => 'Edit', 'save' => 'Save', 'title' => 'Name', 'titleExample' => 'Barbecue on Saturday',
         'items' => 'Items', 'item' => 'Item', 'amount' => 'Amount', 'note' => 'Note', 'newItem' => 'New item', 'addItem' => 'Add', 'remove' => 'Remove', 'itemExample' => '500 g carrots (fresh)',
-        'itemsText' => 'Enter splits the line into amount, item and note. You can also paste several lines at once.',
+        'itemsText' => '“Add” or Enter splits the line into amount, item and note. You can also paste several lines at once.',
         'language' => 'Language', 'pageLanguage' => 'Language of the page', 'availableFor' => 'Available for', 'keep' => 'As before, another %s',
         'listSaved' => 'The list has been saved. Now you can share it.',
         'incomplete' => 'Please enter a name for the list and at least one item. Every item needs a name too.', 'tooLong' => 'At most 200 items are possible, with up to 200 characters each.',
+        'signInAgain' => 'Please sign in again. What you entered will still be there.', 'restored' => 'Your entries are back, but not saved yet.',
         'listGone' => 'This list has expired in the meantime. If you save it, it gets a new link.',
         'askList' => 'Delete this list?', 'askListText' => 'Its page and the link for Bring! will stop working right away.',
         'tokens' => 'API tokens', 'tokensText' => 'Every app that sends lists needs a token. Create a separate one for each app, so you can revoke it on its own.',
@@ -56,17 +57,18 @@ const TEXTS = [
         'ingredient' => 'Artikel', 'ingredients' => 'Artikel', 'available' => 'noch %s verfügbar',
         'add' => 'Zu Bring! hinzufügen',
         'share' => 'Teilen', 'linkCopied' => 'Link kopiert', 'hint' => 'In Bring! kannst du abwählen, was du schon hast.',
-        'gone' => 'Diese Liste gibt es nicht mehr', 'goneText' => 'Listen werden nur kurz aufbewahrt. Bitte lege sie in der App, aus der sie kam, noch einmal an.',
+        'gone' => 'Diese Liste gibt es nicht mehr', 'goneText' => 'Listen werden nur kurz aufbewahrt. Frag am besten die Person, die dir den Link geschickt hat.',
         'made' => 'Erstellt mit Bring Import', 'madeText' => 'Bring Import macht aus jeder Einkaufsliste eine Seite wie diese, zum Teilen und Übernehmen in die Einkaufs-App Bring!. Kostenlos, Open Source und auf deinem eigenen Webspace.',
         'more' => 'Bring Import kennenlernen',
         'delete' => 'Löschen', 'cancel' => 'Abbrechen', 'admin' => 'Verwaltung', 'menu' => 'Menü', 'signOut' => 'Abmelden', 'settings' => 'Einstellungen',
         'lists' => 'Listen', 'noLists' => 'Gerade keine Listen. Lege eine an oder lass sie von einer App an die API senden.',
         'newList' => 'Neue Liste', 'edit' => 'Liste bearbeiten', 'change' => 'Bearbeiten', 'save' => 'Speichern', 'title' => 'Name', 'titleExample' => 'Grillen am Samstag',
         'items' => 'Artikel', 'item' => 'Artikel', 'amount' => 'Menge', 'note' => 'Hinweis', 'newItem' => 'Neuer Artikel', 'addItem' => 'Hinzufügen', 'remove' => 'Entfernen', 'itemExample' => '500 g Karotten (frisch)',
-        'itemsText' => 'Enter teilt die Zeile in Menge, Artikel und Hinweis auf. Du kannst auch mehrere Zeilen auf einmal einfügen.',
+        'itemsText' => '„Hinzufügen“ oder Enter teilt die Zeile in Menge, Artikel und Hinweis auf. Du kannst auch mehrere Zeilen auf einmal einfügen.',
         'language' => 'Sprache', 'pageLanguage' => 'Sprache der Seite', 'availableFor' => 'Verfügbar für', 'keep' => 'Wie bisher, noch %s',
         'listSaved' => 'Die Liste ist gespeichert. Jetzt kannst du sie teilen.',
         'incomplete' => 'Bitte gib einen Namen für die Liste und mindestens einen Artikel ein. Auch jeder Artikel braucht einen Namen.', 'tooLong' => 'Möglich sind höchstens 200 Artikel mit je bis zu 200 Zeichen.',
+        'signInAgain' => 'Bitte melde dich noch einmal an. Deine Eingaben bleiben erhalten.', 'restored' => 'Deine Eingaben sind wieder da, aber noch nicht gespeichert.',
         'listGone' => 'Diese Liste ist inzwischen abgelaufen. Wenn du sie speicherst, bekommt sie einen neuen Link.',
         'askList' => 'Diese Liste löschen?', 'askListText' => 'Ihre Seite und der Link für Bring! funktionieren dann sofort nicht mehr.',
         'tokens' => 'API-Tokens', 'tokensText' => 'Jede App, die Listen sendet, braucht einen Token. Lege pro App einen eigenen an, dann kannst du ihn einzeln sperren.',
@@ -165,6 +167,7 @@ function sendPage(int $status, string $title, string $root, string $body, string
     header('Vary: Accept-Language');
     header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     $language = language();
+    $version = VERSION; // browsers load styles and scripts again after an update
     $title = h($title);
     echo <<<HTML
     <!DOCTYPE html>
@@ -174,7 +177,7 @@ function sendPage(int $status, string $title, string $root, string $body, string
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>$title</title>
     <link rel="icon" href="{$root}assets/logo.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="{$root}assets/ds.css">
+    <link rel="stylesheet" href="{$root}assets/ds.css?v=$version">
     $head</head>
     <body>
     $body
@@ -210,8 +213,14 @@ function shareButton(string $title, string $url): string
     return "<button class=\"button share\" type=\"button\" hidden data-share=\"$url\" data-title=\"$title\" data-done=\"$done\">" . SHARE_ICON . "<span>$label</span></button>";
 }
 
+/** The project website in the language of the page. */
+function projectUrl(): string
+{
+    return PROJECT_URL . (language() === 'de' ? 'de/' : '');
+}
+
 function brand(string $root): string
 {
-    $url = PROJECT_URL . (language() === 'de' ? 'de/' : '');
+    $url = projectUrl();
     return "<a class=\"brand\" href=\"$url\"><img src=\"{$root}assets/logo.svg\" alt=\"\" width=\"40\" height=\"40\">Bring Import</a>";
 }

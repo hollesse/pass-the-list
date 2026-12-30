@@ -31,6 +31,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: tests/servers.sh ${{ matrix.server }}
+  editor:
+    name: List editor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.5'
+      - run: composer install --no-interaction --no-progress
+      - run: npm install --no-save --no-package-lock playwright-core@1.65.2
+      - run: node --test tests/editor.test.mjs
   openapi:
     name: OpenAPI
     runs-on: ubuntu-latest

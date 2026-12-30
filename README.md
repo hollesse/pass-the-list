@@ -17,7 +17,7 @@ Apps and scripts can create lists too, through a small API.
 - Runs on simple web hosting with PHP, with Apache or Nginx and without a database server
 - No Bring! account or password required
 - Every app gets its own API token, with or without an expiry date
-- Lists expire on their own, at the latest after 30 days
+- Lists expire on their own after at most 30 days, unless you extend them
 - Duplicate items sent to the API are merged
 - Every list has a readable page, and an admin page shows them all. You can switch it off
 
@@ -28,7 +28,7 @@ You need public web hosting with HTTPS and PHP 8.1 or newer.
 1. Download `bring-import-v….zip` from the [latest release](https://github.com/hollesse/bring-import/releases/latest),
    not “Source code”, and unpack it.
 2. Upload the folder `bring-import` to your web hosting, including the hidden `.htaccess` files.
-3. Make sure PHP can write to the `data` folder.
+3. PHP must be able to write to the `data` folder. Usually it can. If not, the next step tells you.
 4. Open `https://example.org/bring-import/admin/` and create your admin account. The setup code it asks for is in
    the file `data/setup-code.php` on your web hosting. It proves that the installation is yours.
 5. Choose “New list”, or create an API token for your app. The token is shown only once.
@@ -52,7 +52,7 @@ location ~ \.php$ {
 }
 ```
 
-Both variants are tested automatically. No URL rewriting is needed. With any other server, make sure that it runs
+No URL rewriting is needed. With any other server, make sure that it runs
 PHP files and never delivers them as text.
 
 ### Behind a proxy
@@ -67,8 +67,9 @@ Copy `config.sample.php` to `config.php` and set:
 ### Updating
 
 1. Make a copy of the folder `data` and, if you have one, of `config.php`.
-2. Upload the new version over the old one. **Do not delete the old folder first**, `data` holds your account, your
-   tokens and your lists.
+2. Delete everything in the folder on your web hosting **except `data` and `config.php`**. `data` holds your account,
+   your tokens and your lists.
+3. Upload the new version to the same folder.
 
 The settings page shows which version is running. The [changelog](CHANGELOG.md) says what is new.
 
@@ -78,7 +79,7 @@ The settings page shows which version is running. The [changelog](CHANGELOG.md) 
 | --- | --- |
 | “Please use HTTPS” or status 403 | Open the address with `https://` in front. |
 | “The data folder is not writable” | Give PHP write access to `data` in the file manager of your hosting or with FTP. |
-| “Too many attempts” | Wait 15 minutes, or delete the files `data/attempts-….php`. |
+| “Too many attempts” | Wait 15 minutes, or delete the files `data/attempts-….php`. If it appears on the first attempt, PHP cannot write to `data`. |
 | Status 401 although the token is correct | Check that the hidden file `.htaccess` has been uploaded (Apache). |
 | Bring! shows no ingredients | The Bring! server must be able to open the page. It cannot reach localhost, home networks or folders with password protection. |
 
@@ -86,11 +87,13 @@ The settings page shows which version is running. The [changelog](CHANGELOG.md) 
 
 1. Choose “New list” on the admin page and enter the items, for example `500 g carrots (fresh)`. Each entry is
    split into amount, item and note, and you can correct every part. If you paste several lines, each one becomes an
-   item. Common English and German units are recognised, such as `g`, `tbsp`, `cups`, `lb`
-   or `cans`.
-2. Save the list and choose “Share”.
+   item. Common English and German units are recognised, such as `g`, `tbsp`, `cups`,
+   `lb` or `cans`.
+2. Choose how long the list is available (7 days unless you change it) and the language of its page. Everybody sees
+   the page in that language.
+3. Save the list and choose “Share”. A phone opens its share menu, a computer copies the link.
 
-When you edit a list, its link stays the same. Changes do not reach people who have already added the list to Bring!.
+When you edit a list, its link stays the same, and you can extend it. Changes do not reach people who have already added the list to Bring!.
 
 ## API
 
@@ -123,25 +126,17 @@ The response contains two links:
 | `items[].unit` | no | Free text such as `g` or `ml`, only together with `amount` |
 | `items[].note` | no | Extra information |
 | `expiresInHours` | no | 1 to 720 (30 days), default 24 |
-| `language` | no | Language of the page, `en` or `de`, default `en` |
+| `language` | no | Language of the page and of plural units, `en` or `de`, default `en`. Best always send it |
 
-If an item appears more than once, its amounts are added up, in singular and plural: 1 `can` and 1 `can` become
-“2 cans”.
+If an item appears more than once, equal units are added up, in singular and plural: 1 `can` and 1 `can` become
+“2 cans”. Units are not converted: 1 `kg` and 500 `g` become “1 kg (+ 500 g)”.
 
 Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yaml).
 
 **Compatibility:** within a major version, existing fields and addresses keep working. New optional fields may be
 added to requests and responses, so please ignore response fields that you do not know. Unknown request fields are
-rejected, so that typing errors do not go unnoticed.
-
-## The pages
-
-- **`lists/?id=…`** is the public page of a list. Bring! reads it, and people get a readable list with a button
-  for Bring!.
-- **`admin/`** has a page for the current lists, one for the API tokens and one for settings.
-
-The page of a list has the language you chose for it, no matter who opens it. The admin pages follow the browser until
-you choose a language there.
+rejected, so that typing errors do not go unnoticed. New languages and units may be added, and the wording of merged
+entries and error messages may change. To handle errors, use the status and `errors[].pointer`.
 
 ## Security
 
@@ -169,6 +164,7 @@ If you run Bring Import, you are responsible for it. This is what it stores or l
 - cookies for signing in to the admin page and for its language, visitors of lists get none
 - after a failed sign-in, a hash of the IP address in `data/attempts-….php`, deleted at one of the next attempts, and
   the IP address in the error log of PHP
+- your user name, sign-in sessions, and the names of the tokens and when they were last used
 - the lists themselves, until they expire
 
 Your web server may also log every request, including the addresses of the lists. The pages load nothing from other

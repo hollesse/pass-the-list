@@ -27,23 +27,38 @@ document.addEventListener('keydown', (event) => {
   menuButton.focus();
 });
 
+// The entries are kept while a list is being saved. If that fails, for example because the session has expired, the
+// editor opens again with them.
+const DRAFT = 'bring-import-draft';
 const editor = document.querySelector('[data-editor]');
+let draft = JSON.parse(sessionStorage.getItem(DRAFT));
+const address = new URLSearchParams(location.search);
+const isRejected = editor && !address.has('message') && document.querySelector('.message[role=alert]'); // still shows everything
+if (address.get('message') === 'listSaved' || isRejected || (editor && draft?.id !== editor.elements.id.value)) draft = null;
+sessionStorage.removeItem(DRAFT);
+if (draft && !editor) {
+  if (draft.tried) draft.id = ''; // the list is gone, so it becomes a new one
+  sessionStorage.setItem(DRAFT, JSON.stringify({ ...draft, tried: true }));
+  location.replace(`./?page=edit${draft.id && `&id=${draft.id}`}`);
+}
+
 if (editor) {
+  const PARTS = ['amount', 'name', 'note'];
+  const pattern = new RegExp(editor.dataset.pattern, 'iu');
   const rows = editor.querySelector('.rows');
   const field = editor.querySelector('[data-new]');
-  const pattern = new RegExp(editor.dataset.pattern, 'iu');
   const isEntry = (input) => input === field || rows.contains(input);
-  const add = (lines) => lines.map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean).forEach((line) => {
-    if (rows.children.length >= Number(editor.dataset.max)) return;
+  const input = (row, part) => row.querySelector(`[name="${part}s[]"]`);
+  const addRow = (item) => {
     const row = editor.querySelector('template').content.cloneNode(true);
-    const { amount, count, name = line, note = '' } = line.match(pattern)?.groups ?? {};
-    row.querySelector('[name="amounts[]"]').value = amount ?? count ?? '';
-    row.querySelector('[name="names[]"]').value = name;
-    row.querySelector('[name="notes[]"]').value = note.trim();
+    PARTS.forEach((part) => { input(row, part).value = item[part]; });
     rows.append(row);
+  };
+  const add = (lines) => lines.map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean).forEach((line) => {
+    const { amount, count, name = line, note = '' } = line.match(pattern)?.groups ?? {};
+    addRow({ amount: amount ?? count ?? '', name, note: note.trim() });
   });
   const addField = () => {
-    if (rows.children.length >= Number(editor.dataset.max)) return;
     add([field.value]);
     field.value = '';
     field.focus();
@@ -69,12 +84,34 @@ if (editor) {
     field.focus();
   });
 
-  // Warns before entries get lost.
-  let changed = false;
+  // Warns before entries get lost, and if there are too many.
+  let changed = Boolean(isRejected);
   editor.addEventListener('input', () => { changed = true; });
-  new MutationObserver(() => { changed = true; }).observe(rows, { childList: true });
-  editor.addEventListener('submit', () => { changed = false; });
+  new MutationObserver(() => {
+    changed = true;
+    field.setCustomValidity(rows.children.length > Number(editor.dataset.max) ? editor.dataset.tooMany : '');
+    field.reportValidity();
+  }).observe(rows, { childList: true });
   addEventListener('beforeunload', (event) => {
     if (changed) event.preventDefault();
   });
+
+  const { id, title, days, language } = editor.elements;
+  editor.addEventListener('submit', () => {
+    changed = false;
+    const items = [...rows.children].map((row) => Object.fromEntries(PARTS.map((part) => [part, input(row, part).value])));
+    sessionStorage.setItem(DRAFT, JSON.stringify({
+      id: id.value, title: title.value, days: days.value, language: language.value, items, next: field.value,
+    }));
+  });
+  if (draft) {
+    title.value = draft.title;
+    language.value = draft.language;
+    if ([...days.options].some((option) => option.value === draft.days)) days.value = draft.days;
+    rows.replaceChildren();
+    draft.items.forEach(addRow);
+    field.value = draft.next;
+    editor.querySelector('[data-restored]').hidden = false;
+    changed = true;
+  }
 }

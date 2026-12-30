@@ -28,7 +28,7 @@ final class AdminTest extends ServerTestCase
         self::assertSame(403, $this->submit(['code' => ''] + self::LOGIN)['status']);
         self::assertFileDoesNotExist($this->data('account'));
 
-        self::assertSame(303, $this->submit(['code' => strtoupper($this->code())] + self::LOGIN)['status']);
+        self::assertSame(303, $this->submit(['code' => "<?php exit; ?>\nSetup code: " . strtoupper($this->code())] + self::LOGIN)['status']);
         self::assertStringContainsString('Sign out', $this->open()['body']);
         self::assertFileDoesNotExist($this->data('setup-code'));
     }
@@ -369,14 +369,15 @@ final class AdminTest extends ServerTestCase
     public function testEditingKeepsTheLinkAndWhatWasNotChanged(): void
     {
         $this->signUp();
-        $items = [['name' => 'Rocket', 'amount' => 2, 'unit' => 'handfuls'], ['name' => 'Milk']];
+        $items = [['name' => 'Rocket', 'amount' => 2, 'unit' => 'handfuls', 'note' => 'wild'], ['name' => 'Milk']];
         $id = $this->call('POST', '/api/lists.php', ['title' => 'Dinner', 'items' => $items], 'Bearer ' . $this->storeToken(null))['json']['id'];
         $before = $this->stored(glob($this->data('list-*'))[0]);
         $page = $this->open("edit&id=$id")['body'];
         self::assertStringContainsString('name="amounts[]" value="2 handfuls"', $page);
         self::assertStringContainsString('name="names[]" value="Rocket"', $page);
+        self::assertStringContainsString('name="notes[]" value="wild"', $page);
 
-        $this->saveList(['id' => $id, 'title' => 'Supper', 'items' => ['2 handfuls Rocket', '3 eggs'], 'days' => 'keep']);
+        $this->saveList(['id' => $id, 'title' => 'Supper', 'items' => ['2 handfuls Rocket (wild)', '3 eggs'], 'days' => 'keep']);
         $after = $this->stored(glob($this->data('list-*'))[0]);
         self::assertSame(['id' => $id, 'title' => 'Supper', 'expires' => $before['expires'], 'created' => $before['created']], ['id' => $after['id'], 'title' => $after['title'], 'expires' => $after['expires'], 'created' => $after['created']]);
         self::assertSame([$before['items'][0], ['name' => 'eggs', 'amount' => '3', 'note' => '']], $after['items']);
@@ -415,9 +416,38 @@ final class AdminTest extends ServerTestCase
         $id = $this->call('POST', '/api/lists.php', ['title' => 'Dinner', 'items' => $items], 'Bearer ' . $this->storeToken(null))['json']['id'];
         $note = $this->stored(glob($this->data('list-*'))[0])['items'][0]['note'];
 
-        $answer = $this->saveList(['id' => $id, 'title' => 'Supper', 'names' => ['Milk'], 'amounts' => [''], 'notes' => [$note], 'days' => 'keep']);
+        $answer = $this->saveList(['id' => $id, 'title' => 'Supper', 'names' => ['Milk'], 'amounts' => ['2 l'], 'notes' => [$note], 'days' => 'keep']);
         self::assertSame(303, $answer['status']);
-        self::assertSame($note, $this->stored(glob($this->data('list-*'))[0])['items'][0]['note']);
+        self::assertSame(['name' => 'Milk', 'amount' => '2 l', 'note' => $note], $this->stored(glob($this->data('list-*'))[0])['items'][0]);
+    }
+
+    public function testAcceptsTheLargestList(): void
+    {
+        $this->signUp();
+        $names = array_fill(0, 200, str_repeat('ü', 200));
+        $this->saveList(['title' => 'Long', 'names' => $names, 'amounts' => $names, 'notes' => $names, 'days' => '1']);
+
+        self::assertSame($names, array_column($this->stored(glob($this->data('list-*'))[0])['items'], 'name'));
+    }
+
+    public function testARejectedChangeStillBelongsToItsList(): void
+    {
+        $this->signUp();
+        $this->saveList(['title' => 'Dinner', 'items' => ['Milk'], 'days' => '1']);
+        $id = $this->stored(glob($this->data('list-*'))[0])['id'];
+        $page = $this->saveList(['id' => $id, 'title' => '', 'items' => ['Eggs'], 'days' => '14', 'language' => 'de'])['body'];
+
+        self::assertStringContainsString("name=\"id\" value=\"$id\"", $page);
+        self::assertStringContainsString('<option value="14" selected>', $page);
+        self::assertStringContainsString('<option value="de" selected>', $page);
+        self::assertStringContainsString('name="names[]" value="Eggs"', $page);
+    }
+
+    public function testAsksToSignInAgainWhenTheSessionHasExpired(): void
+    {
+        $this->signUp();
+        $this->cookie = '';
+        self::assertStringContainsString('What you entered will still be there.', $this->submit(['action' => 'save-list', 'form' => 'x'], page: '?page=edit')['body']);
     }
 
     #[DataProvider('badLists')]

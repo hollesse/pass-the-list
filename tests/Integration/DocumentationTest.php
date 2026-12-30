@@ -37,6 +37,18 @@ final class DocumentationTest extends TestCase
         }
     }
 
+    public function testEveryLanguageHasANameAndAFlag(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $page = file_get_contents("$root/app/src/page.php");
+        self::assertSame(1, preg_match('/const LANGUAGE_NAMES = (\[.*?\]);/', $page, $match));
+
+        self::assertSame(LANGUAGES, array_keys(eval("return $match[1];")));
+        foreach (LANGUAGES as $language) {
+            self::assertFileExists("$root/app/assets/flag-$language.svg");
+        }
+    }
+
     public function testTheVersionIsTheSameEverywhere(): void
     {
         $root = dirname(__DIR__, 2);

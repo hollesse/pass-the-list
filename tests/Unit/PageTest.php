@@ -26,6 +26,19 @@ final class PageTest extends TestCase
         ];
     }
 
+    public function testALongLanguageHeaderTakesNoTime(): void
+    {
+        $start = hrtime(true);
+        preferredLanguage('de' . str_repeat(' ', 200000) . 'x');
+        self::assertLessThan(50e6, hrtime(true) - $start);
+    }
+
+    public function testEveryLanguageHasDurations(): void
+    {
+        self::assertSame(LANGUAGES, array_keys(DURATIONS));
+        self::assertSame(['1 Tag', '3 Tage', '1 day', '3 days'], [dayCount(1, 'de'), dayCount(3, 'de'), dayCount(1, 'en'), dayCount(3, 'en')]);
+    }
+
     #[DataProvider('times')]
     public function testShowsTheRemainingTime(int $seconds, string $language, string $expected): void
     {

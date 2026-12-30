@@ -29,7 +29,7 @@ function validate(mixed $body): array
             }
             return null;
         }
-        $value = is_string($o->$key) ? trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', $o->$key)) : '';
+        $value = cleanText($o->$key);
         if ($value === '' || preg_match_all('/./u', $value) > $max) {
             $fail("$at/$key", "Must be text with 1 to $max characters");
         }
@@ -95,7 +95,7 @@ function mergeItems(array $items, string $language): array
         $merged[$key] ??= ['name' => $item['name'], 'amounts' => [], 'notes' => []];
         if ($item['amount'] !== null) {
             $unit = $item['unit'] ?? '';
-            $sameUnit = lower(unitForms($unit, $language)[0] ?? '') ?: $unit;
+            $sameUnit = unitKey($unit, $language);
             $merged[$key]['amounts'][$sameUnit]['sum'] = ($merged[$key]['amounts'][$sameUnit]['sum'] ?? 0) + $item['amount'];
             $merged[$key]['amounts'][$sameUnit]['units'][] = $unit;
         }
@@ -172,6 +172,13 @@ function unitForms(string $unit, string $language): ?array
     return null;
 }
 
+/** The same for all spellings of a unit. Unknown units are only equal if they are spelled the same. */
+function unitKey(string $unit, string $language): string
+{
+    $forms = unitForms($unit, $language);
+    return $forms === null ? $unit : lower($forms[0]);
+}
+
 /** The unit for a sum: 1 can and 1 can are 2 cans. The spelling of the sender is kept if it fits. */
 function unitForSum(float $sum, array $units, string $language): string
 {
@@ -201,12 +208,14 @@ function unitForSum(float $sum, array $units, string $language): string
  */
 function linePattern(): string
 {
+    // Not preg_quote(), because JavaScript rejects some of what it escapes.
+    $escape = fn (string $unit) => preg_replace('~[.*+?^$|()\[\]{}/\\\\]~', '\\\\$0', $unit);
     $fraction = '[½⅓⅔¼¾⅕⅙⅛⅜⅝⅞]';
     $one = "(?:\d+\s+\d+[\/⁄]\d+|\d+(?:[.,\/⁄]\d+)?(?:\s?$fraction)?|$fraction)"; // 2, 1.5, 1/2, 1 1/2, 1½
     $number = "$one(?:\s?[-–]\s?$one|\s(?:to|bis)\s$one)?";
-    $unit = '(?:' . implode('|', array_map(fn ($unit) => preg_quote($unit, '/'), array_merge(...array_merge(...array_values(UNITS))))) . ')\.?(?=\s)';
-    // A size may follow the unit: 1 can (400 g) tomatoes. "of" is left out: 2 cloves of garlic. The name has to start with a letter, so "3.5 % milk" stays whole.
-    $amount = "(?:(?<amount>$number\s?$unit(?:\s\([^()]+\)(?=\s))?)(?:\s+of(?=\s))?|(?<count>$number))\s+(?=\p{L})";
+    $unit = '(?:' . implode('|', array_map($escape, array_merge(...array_merge(...array_values(UNITS))))) . ')\.?(?=\s)';
+    // A size may follow the unit: 1 can (400 g) tomatoes. "of" is left out: 2 cloves of garlic. After a bare number the name has to start with a letter, so "3.5 % milk" stays whole.
+    $amount = "(?:(?<amount>$number\s?$unit(?:\s\([^()]+\)(?=\s))?)(?:\s+of(?=\s))?\s+(?=\S)|(?<count>$number)\s+(?=\p{L}))";
     return "^(?:[-–•*·]\s+)?(?:$amount)?(?<name>.+?)(?:\s+\((?<note>[^()]+)\))?$";
 }
 
@@ -284,7 +293,7 @@ function describeList(array $list, string $base): array
 function preferredLanguage(string $accept): string
 {
     $best = [LANGUAGES[0], 0.0];
-    foreach (explode(',', strtolower($accept)) as $part) {
+    foreach (explode(',', strtolower(substr($accept, 0, 200))) as $part) {
         if (preg_match('/^\s*(' . implode('|', LANGUAGES) . ')(?:-[a-z0-9-]+)?\s*(?:;\s*q=([0-9.]+))?\s*$/', $part, $m)) {
             $quality = (float) ($m[2] ?? 1);
             if ($quality > $best[1]) {
@@ -295,6 +304,11 @@ function preferredLanguage(string $accept): string
     return $best[0];
 }
 
+const DURATIONS = [
+    'en' => [['day', 'days'], ['hour', 'hours'], ['minute', 'minutes']],
+    'de' => [['Tag', 'Tage'], ['Stunde', 'Stunden'], ['Minute', 'Minuten']],
+];
+
 /** Remaining time in words, rounded, for example "23 hours". Relative times need no time zone. */
 function remainingTime(int $seconds, string $language): string
 {
@@ -303,17 +317,13 @@ function remainingTime(int $seconds, string $language): string
         $seconds >= 3600 => [intdiv($seconds + 1800, 3600), 1],
         default => [max(1, intdiv($seconds, 60)), 2],
     };
-    $words = [
-        'en' => [['day', 'days'], ['hour', 'hours'], ['minute', 'minutes']],
-        'de' => [['Tag', 'Tage'], ['Stunde', 'Stunden'], ['Minute', 'Minuten']],
-    ];
-    return $count . ' ' . $words[$language][$unit][$count === 1 ? 0 : 1];
+    return $count . ' ' . DURATIONS[$language][$unit][$count === 1 ? 0 : 1];
 }
 
 /** "1 day", "30 days" */
 function dayCount(int $days, string $language): string
 {
-    return $days . ' ' . ($language === 'de' ? ($days === 1 ? 'Tag' : 'Tage') : ($days === 1 ? 'day' : 'days'));
+    return $days . ' ' . DURATIONS[$language][0][$days === 1 ? 0 : 1];
 }
 
 /** What a messenger shows about a link: the first entries, which need no translation. */
@@ -342,10 +352,16 @@ function isPasswordAllowed(string $password): bool
     return preg_match_all('/./su', $password) >= MIN_PASSWORD && strlen($password) <= MAX_PASSWORD && !str_contains($password, "\0");
 }
 
+/** Text in one line without spaces around it. Empty if it is not valid text. */
+function cleanText(mixed $value): string
+{
+    return is_string($value) ? trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', $value)) : '';
+}
+
 /** Text from a form in one line, or null if it is empty, too long or not valid. */
 function shortText(mixed $value, int $max): ?string
 {
-    $text = is_string($value) ? trim((string) preg_replace('/[\p{Cc}\s]+/u', ' ', $value)) : '';
+    $text = cleanText($value);
     return $text === '' || preg_match_all('/./u', $text) > $max ? null : $text;
 }
 

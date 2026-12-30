@@ -1,6 +1,6 @@
 {
     "name": "hollesse/bring-import",
-    "description": "Turn any ingredient list into a link for the Bring! shopping app",
+    "description": "Share shopping lists that others can add to Bring! with one tap",
     "type": "project",
     "license": "MIT",
     "require": {

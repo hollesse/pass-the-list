@@ -79,7 +79,7 @@ final class ListsTest extends TestCase
     #[DataProvider('sums')]
     public function testAddsUpSingularAndPlural(string $language, array $amounts, string $expected): void
     {
-        $items = array_map(fn ($a) => ['name' => 'Test', 'amount' => $a[0], 'unit' => $a[1], 'note' => null], $amounts);
+        $items = array_map(fn ($a) => ['name' => 'Test', 'amount' => $a[0], 'unit' => $a[1], 'note' => $a[2] ?? null], $amounts);
 
         self::assertSame($expected, ingredientLine(mergeItems($items, $language)[0]));
     }
@@ -102,11 +102,45 @@ final class ListsTest extends TestCase
             ['en', [[0.5, 'cups'], [0.5, 'cups']], '1 cup Test'],
             ['en', [[1, 'tsp'], [2, 'tsp']], '3 tsp Test'],
             ['en', [[1, 'Dose'], [1, 'Dose']], '2 Dosen Test'],
+            ['en', [[1, 'cup'], [0.5, 'cup']], '1.5 cups Test'],
             'a single amount stays as it is' => ['en', [[2, 'can']], '2 can Test'],
             'unknown units stay as they are' => ['en', [[1, 'keg'], [1, 'keg'], [1, 'Keg']], '2 keg Test (+ 1 Keg)'],
             'different units' => ['en', [[1, 'can'], [1, 'jar'], [1, 'can']], '2 cans Test (+ 1 jar)'],
+            'other amounts come before notes' => ['en', [[1, 'can', 'ripe'], [2, 'jars']], '1 can Test (+ 2 jars, ripe)'],
             'without a unit' => ['en', [[1, null], [1, null]], '2 Test'],
         ];
+    }
+
+    #[DataProvider('plurals')]
+    public function testUsesTheRightPlural(string $language, string $singular, string $plural): void
+    {
+        $item = ['name' => 'Test', 'amount' => 1, 'unit' => $singular, 'note' => null];
+
+        self::assertSame("2 $plural", mergeItems([$item, $item], $language)[0]['amount']);
+        self::assertSame("3 $plural", mergeItems([$item, ['amount' => 2, 'unit' => $plural] + $item], $language)[0]['amount']);
+    }
+
+    /** Written out on purpose instead of taken from the code. */
+    public static function plurals(): array
+    {
+        $plurals = [
+            'de' => 'Tasse/Tassen Prise/Prisen Messerspitze/Messerspitzen Portion/Portionen Packung/Packungen Paket/Pakete '
+                . 'Schachtel/Schachteln Karton/Kartons Dose/Dosen Glas/Gläser Flasche/Flaschen Tüte/Tüten Tube/Tuben Netz/Netze Sack/Säcke '
+                . 'Kiste/Kisten Kasten/Kästen Rolle/Rollen Tafel/Tafeln Kopf/Köpfe Knolle/Knollen Zehe/Zehen Stange/Stangen Zweig/Zweige '
+                . 'Blatt/Blätter Scheibe/Scheiben Becher/Becher Bund/Bund Stück/Stück Pfund/Pfund Kilo/Kilo EL/EL g/g',
+            'en' => 'gram/grams kilo/kilos ounce/ounces lb/lbs pound/pounds teaspoon/teaspoons tablespoon/tablespoons cup/cups pint/pints '
+                . 'quart/quarts gallon/gallons pinch/pinches dash/dashes handful/handfuls pc/pcs piece/pieces pair/pairs stick/sticks pack/packs '
+                . 'packet/packets package/packages box/boxes carton/cartons can/cans tin/tins jar/jars bottle/bottles bag/bags tub/tubs tube/tubes '
+                . 'sachet/sachets case/cases crate/crates roll/rolls bar/bars loaf/loaves bunch/bunches head/heads clove/cloves stalk/stalks '
+                . 'sprig/sprigs leaf/leaves slice/slices ear/ears oz/oz tsp/tsp tbsp/tbsp dozen/dozen g/g',
+        ];
+        $cases = [];
+        foreach ($plurals as $language => $pairs) {
+            foreach (explode(' ', $pairs) as $pair) {
+                $cases["$language $pair"] = [$language, ...explode('/', $pair)];
+            }
+        }
+        return $cases;
     }
 
     public function testEveryLanguageHasUnits(): void
@@ -149,6 +183,13 @@ final class ListsTest extends TestCase
             ['2 Lauch', '2', 'Lauch'],
             ['- Parsley (fresh)', '', 'Parsley', 'fresh'],
             ['7up', '', '7up'],
+            ['1 l 3,5 % Milch', '1 l', '3,5 % Milch'],
+            ['1 can 7up', '1 can', '7up'],
+            ['500 g 00 flour', '500 g', '00 flour'],
+            ['1–2 onions', '1–2', 'onions'],
+            ['1⁄2 cup milk', '1⁄2 cup', 'milk'],
+            ['* Bread ( fresh )', '', 'Bread', 'fresh'],
+            ['• 2 rolls', '2', 'rolls'],
             ['3,5 % milk', '', '3,5 % milk'],
             ['(fresh)', '', '(fresh)'],
             ['Charcoal', '', 'Charcoal'],

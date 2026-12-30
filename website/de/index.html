@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bring Import</title>
-<meta name="description" content="Teile Einkaufslisten, die andere mit einem Tipp in die Einkaufs-App Bring! übernehmen. Open Source, auf deinem eigenen Webspace.">
+<meta name="description" content="Teile Einkaufslisten, die andere mit einem Fingertipp in die Einkaufs-App Bring! übernehmen. Open Source, auf deinem eigenen Webspace.">
 <link rel="canonical" href="https://hollesse.github.io/bring-import/de/">
 <link rel="alternate" hreflang="en" href="https://hollesse.github.io/bring-import/">
 <link rel="alternate" hreflang="de" href="https://hollesse.github.io/bring-import/de/">
 <link rel="alternate" hreflang="x-default" href="https://hollesse.github.io/bring-import/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Bring Import">
-<meta property="og:description" content="Teile Einkaufslisten, die andere mit einem Tipp in die Einkaufs-App Bring! übernehmen. Open Source, auf deinem eigenen Webspace.">
+<meta property="og:description" content="Teile Einkaufslisten, die andere mit einem Fingertipp in die Einkaufs-App Bring! übernehmen. Open Source, auf deinem eigenen Webspace.">
 <meta property="og:url" content="https://hollesse.github.io/bring-import/de/">
 <meta property="og:image" content="https://hollesse.github.io/bring-import/social.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -28,7 +28,7 @@
   <div class="split">
     <div class="stack">
       <h1>Teile Einkaufslisten für Bring!</h1>
-      <p class="lead">Stelle eine Liste zusammen und schicke den Link. Andere übernehmen sie mit einem Tipp in ihr eigenes Bring!, auch wenn ihr keine gemeinsame Liste habt.</p>
+      <p class="lead">Stelle eine Liste zusammen und schicke den Link. Andere übernehmen sie mit einem Fingertipp in ihr eigenes Bring!, auch wenn ihr keine gemeinsame Liste habt.</p>
       <div class="actions"><a class="button primary" href="#installation">Installieren</a><a class="button" href="https://github.com/hollesse/bring-import">Code auf GitHub</a></div>
       <p>Open Source unter MIT-Lizenz. Reines PHP, keine Datenbank.</p>
     </div>
@@ -74,8 +74,11 @@ Content-Type: application/json
       <div><p class="label">Links erhalten</p>
 <pre tabindex="0"><code>{
   "id": "…",
+  "title": "Einkaufsliste",
+  "language": "de",
   "url": "https://…",
   "bringUrl": "https://api.getbring.com/…",
+  "createdAt": "2027-01-04T18:00:00Z",
   "expiresAt": "2027-01-05T18:00:00Z"
 }</code></pre></div>
       <p><code>url</code> ist die Seite zum Teilen. <code>bringUrl</code> öffnet die Liste in Bring!, dort wählst du ab, was du schon hast.</p>

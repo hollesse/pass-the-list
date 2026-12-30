@@ -16,6 +16,13 @@ composer test
 `composer test:unit` runs only the unit tests. The integration tests start the application with the built-in PHP
 server and talk to it over HTTP.
 
+The list editor in `app/assets/admin.js` is tested in Chrome. This needs Node.js 20 or newer:
+
+```sh
+npm install --no-save --no-package-lock playwright-core@1.65.2
+node --test tests/editor.test.mjs
+```
+
 Check the API description with `npx @redocly/cli@1 lint openapi.yaml`.
 
 The CI pipeline runs the same tests with several PHP versions and checks [openapi.yaml](openapi.yaml). It also
@@ -46,7 +53,8 @@ Bring! can only import lists from a public address, not from localhost.
 | `website/` | Project website and design system |
 | `tests/` | Unit tests, HTTP tests and the test behind real web servers |
 
-Stored files in `app/data` survive updates. If you add a field to them, the code has to cope with files without it.
+Stored files in `app/data` survive updates. If you add a field to them, the code has to cope with files without it. Set the
+default in `readList()`.
 
 ## Pull requests
 
@@ -58,6 +66,7 @@ Stored files in `app/data` survive updates. If you add a field to them, the code
 
 ## Releases
 
-Set the new version in `app/src/app.php` and `openapi.yaml`, move the entries in `CHANGELOG.md` to it and publish a
-release on GitHub with a tag such as `v1.0.0`. Tag and version have to match.
+Set the new version in `app/src/app.php` and `openapi.yaml`, change “Unreleased” in `CHANGELOG.md` to a heading such as
+`## 1.0.0 (2027-01-31)` and publish a
+release on GitHub with a tag such as `v1.0.0`. Tag, version and heading have to match.
 The pipeline runs the tests again and attaches the ZIP file to the release.
