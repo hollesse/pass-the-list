@@ -67,9 +67,15 @@ Copy `config.sample.php` to `config.php` and set:
 ### Updating
 
 1. Make a copy of the folder `data` and, if you have one, of `config.php`.
-2. Delete everything in the folder on your web hosting **except `data` and `config.php`**. `data` holds your account,
-   your tokens and your lists.
-3. Upload the new version to the same folder.
+2. Upload the folder `versions` of the new version into the folder on your web hosting. The version you have been using
+   stays next to it.
+3. Then upload everything else and overwrite the files that are already there. Folders have to be merged, not
+   replaced: `data` holds your account, your tokens and your lists.
+
+**Going back:** write the name of the previous folder in `versions` into the file `current.txt`. You can delete older
+folders in `versions`, but not the one that `current.txt` names.
+
+**From 0.1.0-alpha.1:** also delete the folders `src` and `assets` next to `data`. They have moved to `versions`.
 
 The settings page shows which version is running. The [changelog](CHANGELOG.md) says what is new.
 
@@ -79,6 +85,7 @@ The settings page shows which version is running. The [changelog](CHANGELOG.md) 
 | --- | --- |
 | “Please use HTTPS” or status 403 | Open the address with `https://` in front. |
 | “The data folder is not writable” | Give PHP write access to `data` in the file manager of your hosting or with FTP. |
+| “The file current.txt has to contain …” | Upload the folder `versions` completely and write the name of the folder in it into `current.txt`. |
 | “Too many attempts” | Wait 15 minutes, or delete the files `data/attempts-….php`. If it appears on the first attempt, PHP cannot write to `data`. |
 | Status 401 although the token is correct | Check that the hidden file `.htaccess` has been uploaded (Apache). |
 | Bring! shows no ingredients | The Bring! server must be able to open the page. It cannot reach localhost, home networks or folders with password protection. |

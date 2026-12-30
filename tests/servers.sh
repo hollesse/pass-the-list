@@ -7,7 +7,8 @@ web=pass-the-list-web-$$
 php=pass-the-list-php-$$
 trap 'docker rm -f "$web" "$php" >/dev/null 2>&1 || true; docker network rm "$web" >/dev/null 2>&1 || true; rm -rf "$dir"' EXIT
 
-cp -r "$root/app" "$dir/pass-the-list"
+"$root/tools/package.sh" "$dir/pass-the-list"
+version=versions/$(cat "$dir/pass-the-list/current.txt")
 chmod -R a+rX "$dir"
 chmod a+rwx "$dir/pass-the-list/data"
 
@@ -70,10 +71,11 @@ file=$(cd "$dir/pass-the-list/data" && echo list-*.php)
 hidden 'stored list reveals nothing' "$base/data/$file" Milk
 hidden 'data folder is not listed' "$base/data/" "$file"
 hidden 'account reveals nothing' "$base/data/account.php" test
-hidden 'program files reveal nothing' "$base/src/app.php" php
+hidden 'program files reveal nothing' "$base/$version/src/app.php" php
+equal 'pages of a version cannot be opened directly' 404 "$(status "$base/$version/admin.php")"
 hidden 'admin page needs the session' "$base/admin/" Groceries
 equal 'admin page shows the list' 1 "$(browser "$base/admin/" | grep -cF '>Groceries</a></h3>')"
-equal 'style sheet is delivered' 200 "$(status "$base/assets/ds.css")"
+equal 'style sheet is delivered' 200 "$(status "$base/$version/assets/ds.css")"
 equal 'delete 204' 204 "$(status -H "$auth" -X DELETE "$base/api/lists.php?id=${url##*=}")"
 browser -o /dev/null -d "form=$form&action=switch-off" "$base/admin/"
 equal 'admin page can be switched off' 404 "$(status "$base/admin/")"

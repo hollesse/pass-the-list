@@ -65,9 +65,15 @@ Kopiere `config.sample.php` als `config.php` und trage ein:
 ### Aktualisieren
 
 1. Sichere den Ordner `data` und, falls vorhanden, `config.php`.
-2. Lösche im Ordner auf deinem Webspace alles **außer `data` und `config.php`**. In `data` liegen dein Konto, deine
-   Tokens und deine Listen.
-3. Lade die neue Version in denselben Ordner.
+2. Lade den Ordner `versions` der neuen Version in den Ordner auf deinem Webspace. Die bisherige Version bleibt
+   daneben liegen.
+3. Lade danach alles andere hoch und überschreibe vorhandene Dateien. Ordner müssen zusammengeführt werden, nicht
+   ersetzt: In `data` liegen dein Konto, deine Tokens und deine Listen.
+
+**Zurück zur vorherigen Version:** Trage den Namen ihres Ordners in `versions` in die Datei `current.txt` ein. Ältere
+Ordner in `versions` kannst du löschen, nur nicht den, der in `current.txt` steht.
+
+**Von 0.1.0-alpha.1:** Lösche außerdem die Ordner `src` und `assets` neben `data`. Sie liegen jetzt in `versions`.
 
 Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Changelog](CHANGELOG.md) (auf Englisch).
 
@@ -77,6 +83,7 @@ Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Change
 | --- | --- |
 | „Bitte HTTPS benutzen“ oder Status 403 | Öffne die Adresse mit `https://` am Anfang. |
 | „Der Ordner data ist nicht beschreibbar“ | Gib PHP Schreibrechte für `data`, im Dateimanager deines Hosters oder per FTP. |
+| „The file current.txt has to contain …“ | Lade den Ordner `versions` vollständig hoch und trage den Namen des Ordners darin in `current.txt` ein. |
 | „Zu viele Versuche“ | Warte 15 Minuten oder lösche die Dateien `data/attempts-….php`. Erscheint es schon beim ersten Versuch, darf PHP nicht in `data` schreiben. |
 | Status 401 trotz richtigem Token | Prüfe, ob die versteckte Datei `.htaccess` hochgeladen ist (Apache). |
 | Bring! zeigt keine Zutaten | Der Server von Bring! muss die Seite öffnen können. Localhost, Heimnetze und Ordner mit Passwortschutz erreicht er nicht. |

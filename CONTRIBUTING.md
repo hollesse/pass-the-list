@@ -16,7 +16,7 @@ composer test
 `composer test:unit` runs only the unit tests. The integration tests start the application with the built-in PHP
 server and talk to it over HTTP.
 
-The list editor in `app/assets/admin.js` is tested in Chrome. This needs Node.js 20 or newer:
+The list editor in `app/versions/dev/assets/admin.js` is tested in Chrome. This needs Node.js 20 or newer:
 
 ```sh
 npm install --no-save --no-package-lock playwright-core@1.65.2
@@ -45,13 +45,18 @@ Bring! can only import lists from a public address, not from localhost.
 
 | Path | Content |
 | --- | --- |
-| `app/` | The application, exactly what people upload |
-| `app/api/`, `app/lists/`, `app/admin/` | Entry points: API, public pages, admin pages |
-| `app/src/functions.php` | Pure functions without side effects, covered by unit tests |
-| `app/src/app.php`, `auth.php` | Storage and JSON, account and tokens |
-| `app/src/page.php`, `admin.php` | HTML frame and texts, pages of the admin area |
+| `app/` | The application |
+| `app/api/`, `app/lists/`, `app/admin/` | Entry points with one line each. They load the active version through `app/start.php` |
+| `app/versions/dev/` | The program: `api.php`, `list.php` for public pages, `admin.php` |
+| `app/versions/dev/src/functions.php` | Pure functions without side effects, covered by unit tests |
+| `app/versions/dev/src/app.php`, `auth.php` | Storage and JSON, account and tokens |
+| `app/versions/dev/src/page.php`, `admin.php` | HTML frame and texts, pages of the admin area |
+| `tools/package.sh` | Puts together what people upload |
 | `website/` | Project website and design system |
 | `tests/` | Unit tests, HTTP tests and the test behind real web servers |
+
+The folder is always called `versions/dev` here. Only the package gives it the name of the version, and people can have
+several versions next to each other. `app/current.txt` names the active one. The entry points and `app/start.php` have to work with every version, so avoid changing them.
 
 Stored files in `app/data` survive updates. If you add a field to them, the code has to cope with files without it. Set the
 default in `readList()`.
@@ -61,12 +66,12 @@ default in `readList()`.
 - Add a test for new behaviour and keep [openapi.yaml](openapi.yaml) in sync with the code.
 - Update both readme files and both language versions of the website if they are affected.
 - Components live in `website/ds.css` and are shown in `website/designsystem.html`. The application uses copies in
-  `app/assets`, a test makes sure that they are identical.
+  `app/versions/dev/assets`, a test makes sure that they are identical.
 - Add a line to `CHANGELOG.md`.
 
 ## Releases
 
-Set the new version in `app/src/app.php` and `openapi.yaml`, change “Unreleased” in `CHANGELOG.md` to a heading such as
+Set the new version in `app/versions/dev/src/app.php` and `openapi.yaml`, change “Unreleased” in `CHANGELOG.md` to a heading such as
 `## 1.0.0 (2027-01-31)` and publish a
 release on GitHub with a tag such as `v1.0.0`. Tag, version and heading have to match.
 The pipeline runs the tests again and attaches the ZIP file to the release.

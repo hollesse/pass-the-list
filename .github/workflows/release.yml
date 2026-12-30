@@ -19,15 +19,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check that the application and the changelog have the version of the tag
         run: |
-          grep -qF "const VERSION = '${TAG#v}';" app/src/app.php
+          grep -qF "const VERSION = '${TAG#v}';" app/versions/dev/src/app.php
           grep -qF "## ${TAG#v} (" CHANGELOG.md
       - name: Package the application
         run: |
-          cp -r app pass-the-list
-          cp LICENSE CHANGELOG.md README.md README.de.md openapi.yaml pass-the-list/
-          # These files and pictures are not part of the ZIP file.
-          sed -i -e 's#](\(CONTRIBUTING\|SECURITY\)\.md)#](https://github.com/hollesse/pass-the-list/blob/main/\1.md)#g' \
-            -e 's#src="website/#src="https://hollesse.github.io/pass-the-list/#g' pass-the-list/README*.md
+          tools/package.sh pass-the-list
           zip -r "pass-the-list-$TAG.zip" pass-the-list
       - name: Attach the ZIP file to the release
         env:

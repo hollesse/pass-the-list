@@ -3,13 +3,19 @@ declare(strict_types=1);
 
 // Shared by all entry points: configuration, stored files and JSON answers.
 
+// Only start.php sets this. Without it, a file in the folder of a version was requested directly, perhaps of an old one.
+if (!defined('ROOT')) {
+    http_response_code(404);
+    exit;
+}
+
 // The release workflow checks that the tag has the same version.
 const VERSION = '0.1.0-alpha.1';
 
 require __DIR__ . '/functions.php';
 require __DIR__ . '/auth.php';
 
-const DATA_DIR = __DIR__ . '/../data';
+const DATA_DIR = ROOT . '/data';
 // Everything is stored in a .php file starting with this line, so requesting the file directly shows nothing.
 const GUARD = "<?php exit; ?>\n";
 
@@ -33,7 +39,7 @@ function logError(Throwable $e): void
 function config(string $key): string
 {
     static $config = null;
-    $config ??= is_file(__DIR__ . '/../config.php') ? require __DIR__ . '/../config.php' : [];
+    $config ??= is_file(ROOT . '/config.php') ? require ROOT . '/config.php' : [];
     return (string) ($config[$key] ?? '');
 }
 

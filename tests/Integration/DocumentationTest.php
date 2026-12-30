@@ -21,12 +21,12 @@ final class DocumentationTest extends TestCase
     {
         $root = dirname(__DIR__, 2);
 
-        self::assertFileEquals("$root/website/$file", "$root/app/assets/$file");
+        self::assertFileEquals("$root/website/$file", "$root/app/versions/dev/assets/$file");
     }
 
     public function testEveryLanguageHasAllTexts(): void
     {
-        $page = file_get_contents(dirname(__DIR__, 2) . '/app/src/page.php');
+        $page = file_get_contents(dirname(__DIR__, 2) . '/app/versions/dev/src/page.php');
         self::assertSame(1, preg_match('/const TEXTS = (\[.*?\n\]);/s', $page, $match));
         $texts = eval("return $match[1];");
 
@@ -40,19 +40,19 @@ final class DocumentationTest extends TestCase
     public function testEveryLanguageHasANameAndAFlag(): void
     {
         $root = dirname(__DIR__, 2);
-        $page = file_get_contents("$root/app/src/page.php");
+        $page = file_get_contents("$root/app/versions/dev/src/page.php");
         self::assertSame(1, preg_match('/const LANGUAGE_NAMES = (\[.*?\]);/', $page, $match));
 
         self::assertSame(LANGUAGES, array_keys(eval("return $match[1];")));
         foreach (LANGUAGES as $language) {
-            self::assertFileExists("$root/app/assets/flag-$language.svg");
+            self::assertFileExists("$root/app/versions/dev/assets/flag-$language.svg");
         }
     }
 
     public function testTheVersionIsTheSameEverywhere(): void
     {
         $root = dirname(__DIR__, 2);
-        self::assertSame(1, preg_match("/const VERSION = '([^']+)'/", file_get_contents("$root/app/src/app.php"), $match));
+        self::assertSame(1, preg_match("/const VERSION = '([^']+)'/", file_get_contents("$root/app/versions/dev/src/app.php"), $match));
 
         self::assertStringContainsString("\n  version: $match[1]\n", file_get_contents("$root/openapi.yaml"));
     }

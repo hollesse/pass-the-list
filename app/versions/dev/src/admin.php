@@ -41,7 +41,7 @@ function languageMenu(): string
 
 function flag(string $language): string
 {
-    return "<img src=\"../assets/flag-$language.svg\" alt=\"\" width=\"21\" height=\"14\">";
+    return '<img src="' . assets('../') . "/flag-$language.svg\" alt=\"\" width=\"21\" height=\"14\">";
 }
 
 /** The page for setup and sign-in: title, error, fields and a button. */
@@ -50,6 +50,7 @@ function sendForm(string $key, ?string $error, string $fields): never
     $t = texts();
     $brand = brand('../');
     $languages = languageMenu();
+    $assets = assets('../');
     $message = $error === null ? '' : "<p class=\"message\" role=\"alert\">{$t[$error]}</p>";
     if ($error === 'tooMany') {
         header('Retry-After: ' . ATTEMPTS_WINDOW);
@@ -64,7 +65,7 @@ function sendForm(string $key, ?string $error, string $fields): never
           $fields
           <div class="actions"><button class="button primary wide">{$t["{$key}Button"]}</button></div>
         </form>
-        <img class="art wide-only" src="../assets/bag.svg" width="540" height="500" alt="">
+        <img class="art wide-only" src="$assets/bag.svg" width="540" height="500" alt="">
       </div>
     </main>
     HTML);
@@ -97,7 +98,7 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
     ));
     $brand = brand('../');
     $icon = MENU_ICON;
-    $version = VERSION;
+    $assets = assets('../');
     $languages = languageMenu();
 
     $heading = $t[$page === 'edit' && $draft['id'] === '' ? 'newList' : $page];
@@ -118,7 +119,7 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
       $content
     </main>
     $dialog
-    HTML, "<script src=\"../assets/share.js?v=$version\" defer></script>\n<script src=\"../assets/admin.js?v=$version\" defer></script>\n");
+    HTML, "<script src=\"$assets/share.js\" defer></script>\n<script src=\"$assets/admin.js\" defer></script>\n");
 }
 
 function listsPage(): string

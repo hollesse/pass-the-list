@@ -167,7 +167,7 @@ function sendPage(int $status, string $title, string $root, string $body, string
     header('Vary: Accept-Language');
     header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     $language = language();
-    $version = VERSION; // browsers load styles and scripts again after an update
+    $assets = assets($root);
     $title = h($title);
     echo <<<HTML
     <!DOCTYPE html>
@@ -176,8 +176,8 @@ function sendPage(int $status, string $title, string $root, string $body, string
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>$title</title>
-    <link rel="icon" href="{$root}assets/logo.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="{$root}assets/ds.css?v=$version">
+    <link rel="icon" href="$assets/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="$assets/ds.css">
     $head</head>
     <body>
     $body
@@ -193,12 +193,13 @@ function sendMessage(int $status, string $title, string $text, string $root): ne
     $title = h($title);
     $text = h($text);
     $brand = brand($root);
+    $assets = assets($root);
     sendPage($status, $title, $root, <<<HTML
     <main class="band sun fill">
       <div class="nav">$brand</div>
       <div class="split">
         <div class="stack"><h1>$title</h1><p class="lead">$text</p></div>
-        <img class="art" src="{$root}assets/bag.svg" width="540" height="500" alt="">
+        <img class="art" src="$assets/bag.svg" width="540" height="500" alt="">
       </div>
     </main>
     HTML);
@@ -219,8 +220,15 @@ function projectUrl(): string
     return PROJECT_URL . (language() === 'de' ? 'de/' : '');
 }
 
+/** The folder with styles, scripts and pictures. It contains the version, so browsers load them again after an update. */
+function assets(string $root): string
+{
+    return $root . 'versions/' . basename(dirname(__DIR__)) . '/assets';
+}
+
 function brand(string $root): string
 {
     $url = projectUrl();
-    return "<a class=\"brand\" href=\"$url\"><img src=\"{$root}assets/logo.svg\" alt=\"\" width=\"40\" height=\"40\">Pass the List</a>";
+    $assets = assets($root);
+    return "<a class=\"brand\" href=\"$url\"><img src=\"$assets/logo.svg\" alt=\"\" width=\"40\" height=\"40\">Pass the List</a>";
 }
