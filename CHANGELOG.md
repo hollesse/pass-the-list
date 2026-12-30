@@ -2,6 +2,10 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Updates from the settings page: it looks for a new version when you ask it to, checks its seal, tries it out and only then switches. `'updates' => false` in `config.php` turns this off. This version still has to be installed by FTP
+
 ## 0.1.0-alpha.3 (2026-12-30)
 
 - New page “API” in the admin area: it shows the description of the API, sends requests and offers `openapi.yaml` as a download. Only visible after signing in

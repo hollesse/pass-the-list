@@ -8,6 +8,7 @@ require __DIR__ . '/src/app.php';
 require __DIR__ . '/src/page.php';
 require __DIR__ . '/src/admin.php';
 require __DIR__ . '/src/docs.php';
+require __DIR__ . '/src/update.php';
 
 if (isAdminOff()) {
     sendMessage(404, text('off'), text('offText'), '../');
@@ -38,6 +39,9 @@ if ($isPost) {
         redirect('failed');
     }
     act($session);
+}
+if (isset($_GET['trial'])) {
+    passTrial();
 }
 if (isset($_GET['file'])) {
     $_GET['file'] === 'openapi.yaml' ? sendOpenApi() : sendAsset($_GET['file'], ADMIN_ASSETS);
@@ -149,11 +153,48 @@ function act(string $session): never
             }
             showPage($session, 'tokens', $token); // without a redirect, because the token is not stored anywhere
 
+        case 'search-update':
+        case 'install-update':
+        case 'finish-update':
+            mayUpdate() ? update($session, field('action')) : redirect('failed');
+
         case 'switch-off':
             redirect(switchAdminOff() ? '' : 'failed');
 
         default:
             redirect('failed');
+    }
+}
+
+/** The steps of an update, see src/update.php. Every step shows the settings page with the next one. */
+function update(string $session, string $step): never
+{
+    $version = preg_match('/^' . VERSION_PATTERN . '$/D', field('version')) ? field('version') : null;
+    try {
+        if ($step === 'finish-update') {
+            finishUpdate(field('works') === 'yes');
+            redirect('updated', 'settings');
+        }
+        if ($step === 'search-update') {
+            $version = findUpdate()['version'] ?? null;
+            showPage($session, 'settings', update: $version === null ? ['message' => text('updateNone')] : ['version' => $version]);
+        }
+        if ($version === null) {
+            redirect('failed');
+        }
+        // Asks for the password again, a session that somebody has taken over is not enough.
+        $account = account();
+        if (!mayTry()) {
+            showPage($session, 'settings', error: 'tooMany', update: ['version' => $version]);
+        }
+        if (!isAccount($account, $account['user'], field('password'))) {
+            showPage($session, 'settings', error: 'wrongPassword', update: ['version' => $version]);
+        }
+        forgetAttempts();
+        showPage($session, 'settings', update: ['version' => $version, 'trial' => prepareUpdate($version)]);
+    } catch (UpdateProblem $problem) {
+        error_log("pass-the-list: update stopped: {$problem->getMessage()} $problem->detail");
+        showPage($session, 'settings', update: ['message' => sprintf(text($problem->getMessage()), $problem->detail), 'isProblem' => true]);
     }
 }
 

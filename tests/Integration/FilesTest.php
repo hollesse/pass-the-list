@@ -70,12 +70,15 @@ final class FilesTest extends ServerTestCase
         };
     }
 
-    /** The server of PHP does not follow .htaccess files, and "data" is empty here. tests/servers.sh requests these files. */
+    /**
+     * The server of PHP does not follow .htaccess files, which protect everything that is not PHP, and "data" is empty here.
+     * tests/servers.sh requests these files.
+     */
     public static function requests(): array
     {
         $requests = [];
         foreach (self::released() as $file => $access) {
-            if (in_array($access, self::ACCESS, true) && basename($file) !== '.htaccess' && !str_starts_with($file, 'app/data/')) {
+            if (in_array($access, self::ACCESS, true) && !in_array(basename($file), ['.htaccess', 'reserve.pub'], true) && !str_starts_with($file, 'app/data/')) {
                 $requests[$file] = [$file, $access];
             }
         }

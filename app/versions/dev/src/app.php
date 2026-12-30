@@ -36,11 +36,11 @@ function logError(Throwable $e): void
     error_log("pass-the-list: {$e->getMessage()} in {$e->getFile()}:{$e->getLine()}");
 }
 
-function config(string $key): string
+function config(string $key, string $default = ''): string
 {
     static $config = null;
     $config ??= is_file(ROOT . '/config.php') ? require ROOT . '/config.php' : [];
-    return (string) ($config[$key] ?? '');
+    return (string) ($config[$key] ?? $default);
 }
 
 /** Whether passwords and tokens are safe on their way: over HTTPS, or on the same computer. */

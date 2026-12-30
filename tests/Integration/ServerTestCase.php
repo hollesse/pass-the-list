@@ -29,19 +29,24 @@ abstract class ServerTestCase extends TestCase
                 $file->isDir() ? mkdir($target, 0700) : copy($file->getPathname(), $target);
             }
         }
+        [self::$server, self::$base] = self::startServer(self::$dir);
+    }
+
+    /** @return array{0: resource, 1: string} process and address */
+    protected static function startServer(string $folder): array
+    {
         $socket = stream_socket_server('tcp://127.0.0.1:0');
         $address = stream_socket_get_name($socket, false);
         fclose($socket);
-        self::$base = "http://$address";
-        self::$server = proc_open(
-            [PHP_BINARY, '-d', 'opcache.enable_cli=0', '-S', $address, '-t', self::$dir],
+        $server = proc_open(
+            [PHP_BINARY, '-d', 'opcache.enable=0', '-S', $address, '-t', $folder],
             [1 => ['file', self::$dir . '/server.log', 'a'], 2 => ['file', self::$dir . '/server.log', 'a']],
             $pipes,
         );
         for ($i = 0; $i < 100; $i++) {
             if ($connection = @stream_socket_client("tcp://$address")) {
                 fclose($connection);
-                return;
+                return [$server, "http://$address"];
             }
             usleep(50000);
         }

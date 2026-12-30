@@ -129,10 +129,15 @@ fingerprint() { printf '%s' "$1" | decode | checksum; } # public key
 
 # The description of a release: the checksum of every file. "entry" files are not replaced by updates.
 update_file() { # commit; prints the file
-  local commit=$1 version path mode type hash sum entries=0
+  local commit=$1 version php path mode type hash sum entries=0
   matches "$commit" '[0-9a-f]{40}' || return 1
   version=$(version_of "$commit") || return 1
   printf 'pass-the-list update 1\nversion %s\ncommit %s\n' "$version" "$commit"
+  if git cat-file -e "$commit:app/versions/dev/src/update.php" 2>/dev/null; then # seals of older versions do not contain it
+    php=$(git show "$commit:composer.json" 2>/dev/null | sed -n 's/^ *"php": ">=\([0-9]*\.[0-9]*\)",*$/\1/p')
+    matches "$php" '[0-9]+\.[0-9]+' || return 1
+    printf 'php %s\n' "$php"
+  fi
   git ls-tree -r "$commit" -- app/versions/dev app/start.php app/admin/index.php app/api/lists.php app/assets/index.php app/lists/index.php > "$TMP/tree" || return 1
   while read -r mode type hash path; do
     if [ "$type" != blob ] || ! matches "$mode" '100(644|755)' || ! matches "$path" '[A-Za-z0-9._/-]+'; then
@@ -636,7 +641,8 @@ publish_list() { # line; checks it and writes the folder keys
   cp "$TMP/list" keys/keys.txt
   echo "$signature" > keys/keys.sig
   echo "$reserve" > keys/reserve.pub
-  chmod 644 keys/*
+  cp keys/reserve.pub app/versions/dev/src/reserve.pub # the application checks the list with it
+  chmod 644 keys/* app/versions/dev/src/reserve.pub
   echo "Key list $(value number keys/keys.txt)"
 }
 

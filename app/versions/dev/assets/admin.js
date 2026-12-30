@@ -115,3 +115,20 @@ if (editor) {
     changed = true;
   }
 }
+
+// Opens every kind of page of a new version before it becomes the active one, and tells the server whether they work.
+const trial = document.querySelector('[data-trial]');
+if (trial) {
+  const secret = `trial=${trial.dataset.trial}`;
+  const pages = [`./?page=settings&${secret}`, `./?${secret}`, `../lists/?${secret}`, `../api/lists.php?${secret}`, `../assets/?file=ds.css&${secret}`];
+  Promise.all(pages.map((page) => fetch(page, { signal: AbortSignal.timeout(30000) }).then((answer) => answer.status < 500, () => false)))
+    .then((works) => {
+      trial.elements.works.value = works.every(Boolean) ? 'yes' : 'no';
+      trial.submit();
+    });
+}
+document.querySelector('[data-install]')?.addEventListener('submit', (event) => {
+  const button = event.submitter;
+  button.textContent = event.target.dataset.install;
+  setTimeout(() => { button.disabled = true; }); // after the form has been sent with its value
+});

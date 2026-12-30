@@ -20,6 +20,6 @@ jobs:
           LINE: ${{ inputs.line }}
         run: |
           message=$(tools/ptl-keys publish-list "$LINE")
-          git add keys
+          git add keys app/versions/dev/src/reserve.pub
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "$message"
           git push

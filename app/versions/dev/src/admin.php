@@ -74,8 +74,9 @@ function sendForm(string $key, ?string $error, string $fields): never
 /**
  * @param ?string $newToken shown once on the page "tokens"
  * @param ?array $draft content of the form on the page "edit"
+ * @param array $update result of a step on the page "settings"
  */
-function showPage(string $session, string $page, ?string $newToken = null, ?array $draft = null, ?string $error = null): never
+function showPage(string $session, string $page, ?string $newToken = null, ?array $draft = null, ?string $error = null, array $update = []): never
 {
     $t = texts();
     $hidden = '<input type="hidden" name="form" value="' . formToken($session) . '">';
@@ -83,14 +84,14 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
         'lists' => listsPage(),
         'tokens' => tokensPage($hidden, $newToken),
         'api' => apiPage(),
-        'settings' => settingsPage(),
+        'settings' => settingsPage($hidden, $update),
         'edit' => editPage($hidden, $draft),
     };
     $dialogs = ['lists' => 'delete-list', 'tokens' => 'delete-token', 'settings' => 'switch-off'];
     $dialog = isset($dialogs[$page]) ? confirmation($dialogs[$page], $hidden, pageUrl($page)) : '';
 
     $message = $error ?? $_GET['message'] ?? null;
-    $message = $error !== null || in_array($message, ['listSaved', 'listDeleted', 'tokenDeleted', 'failed'], true)
+    $message = $error !== null || in_array($message, ['listSaved', 'listDeleted', 'tokenDeleted', 'updated', 'failed'], true)
         ? '<p class="message" role="' . ($error !== null || $message === 'failed' ? 'alert' : 'status') . "\">{$t[$message]}</p>"
         : '';
     $links = implode('', array_map(
@@ -122,7 +123,7 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
     HTML, implode('', array_map(
         fn ($script) => '<script src="' . asset('../', "$script.js") . "\" defer></script>\n",
         ['share', 'admin', ...($page === 'api' ? ['api'] : [])],
-    )), sendsRequests: $page === 'api');
+    )), sendsRequests: $page === 'api' || isset($update['trial']));
 }
 
 function listsPage(): string
@@ -239,16 +240,49 @@ function tokensPage(string $hidden, ?string $newToken): string
     HTML;
 }
 
-function settingsPage(): string
+function settingsPage(string $hidden, array $update): string
 {
     $t = texts();
     $version = sprintf($t['version'], VERSION);
+    $updates = mayUpdate() ? updateSection($hidden, $update) : '';
     return <<<HTML
+    $updates
     <h2>{$t['switchOff']}</h2>
     <p>{$t['switchOffText']}</p>
     <div class="actions"><button class="button danger" type="button" data-dialog="switch-off">{$t['switchOffButton']}</button></div>
     <p class="note">$version</p>
     HTML;
+}
+
+/** Offers the next step of an update: search, install, or wait for the trial, which the script starts. */
+function updateSection(string $hidden, array $update): string
+{
+    $t = texts();
+    $action = pageUrl('settings');
+    $version = h($update['version'] ?? '');
+    $found = sprintf($t['updateFound'], $version);
+    $news = h(RELEASES_URL . 'tag/v' . ($update['version'] ?? ''));
+    $step = match (true) {
+        isset($update['trial']) => <<<HTML
+            <form class="message stack" role="status" method="post" action="$action" data-trial="{$update['trial']}">
+              <p>{$t['updateTrial']}</p>
+              $hidden<input type="hidden" name="action" value="finish-update"><input type="hidden" name="works">
+            </form>
+            HTML,
+        isset($update['version']) => <<<HTML
+            <form class="message stack" method="post" action="$action" data-install="{$t['updateRuns']}">
+              <p role="status">$found <a href="$news">{$t['updateNews']}</a></p>
+              $hidden<input type="hidden" name="version" value="$version">
+              <label class="field">{$t['password']}<input name="password" type="password" required autocomplete="current-password" aria-describedby="update-hint"></label>
+              <p class="note" id="update-hint">{$t['updateHint']}</p>
+              <div class="actions"><button class="button primary" name="action" value="install-update">{$t['updateInstall']}</button></div>
+            </form>
+            HTML,
+        default => (isset($update['message']) ? '<p class="message" role="' . (isset($update['isProblem']) ? 'alert' : 'status') . '">' . h($update['message']) . '</p>' : '') . <<<HTML
+            <form class="actions" method="post" action="$action">$hidden<button class="button" name="action" value="search-update">{$t['updateSearch']}</button></form>
+            HTML,
+    };
+    return "<h2>{$t['updates']}</h2>\n<p>{$t['updatesText']}</p>\n$step";
 }
 
 function entries(array $entries, string $empty): string

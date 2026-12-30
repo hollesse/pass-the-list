@@ -69,14 +69,24 @@ Kopiere `config.sample.php` als `config.php` und trage ein:
 
 ### Aktualisieren
 
+**Mit einem Klick:** Öffne in der Verwaltung die „Einstellungen“ und wähle „Nach Updates suchen“. Nur dann fragt dein
+Server bei GitHub nach. Vor dem Installieren prüft er das Siegel des Projekts, fragt nach deinem Passwort und probiert die
+neue Version aus, während Besucher noch die alte sehen. Klappt etwas nicht, läuft die alte Version weiter. Nutzt du eine
+Vorabversion wie `1.1.0-alpha.1`, werden dir auch Vorabversionen angeboten.
+
+Dafür braucht PHP die Erweiterungen `curl`, `openssl` und `zip` und Schreibrechte im Ordner der Anwendung. Zum Abschalten
+kopierst du `config.sample.php` als `config.php` und setzt `'updates' => false`.
+
+**Per FTP:** Das geht immer. Braucht ein Update diesen Weg, steht es in den Einstellungen.
+
 1. Sichere den Ordner `data` und, falls vorhanden, `config.php`.
 2. Lade den Ordner `versions` der neuen Version in den Ordner auf deinem Webspace. Die bisherige Version bleibt
    daneben liegen.
 3. Lade danach alles andere hoch und überschreibe vorhandene Dateien. Ordner müssen zusammengeführt werden, nicht
    ersetzt: In `data` liegen dein Konto, deine Tokens und deine Listen.
 
-**Zurück zur vorherigen Version:** Trage den Namen ihres Ordners in `versions` in die zweite Zeile der Datei `current.php` ein. Ältere
-Ordner in `versions` kannst du löschen, nur nicht den, der in `current.php` steht.
+**Zurück zur vorherigen Version:** Trage den Namen ihres Ordners in `versions` in die zweite Zeile der Datei `current.php` ein. Updates aus den Einstellungen behalten die vorherige Version und löschen ältere. Ältere
+Ordner in `versions` kannst du auch selbst löschen, nur nicht den, der in `current.php` steht.
 
 Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Changelog](CHANGELOG.md) (auf Englisch).
 

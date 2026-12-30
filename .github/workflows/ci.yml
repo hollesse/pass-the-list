@@ -40,7 +40,7 @@ jobs:
           ref: ${{ inputs.ref }}
       - run: tests/servers.sh ${{ matrix.server }}
   editor:
-    name: List editor
+    name: Browser
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

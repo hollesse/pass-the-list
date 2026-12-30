@@ -71,6 +71,16 @@ Copy `config.sample.php` to `config.php` and set:
 
 ### Updating
 
+**With one click:** open “Settings” on the admin page and choose “Look for updates”. Your server asks GitHub only then.
+Before installing, it checks the seal of the project, asks for your password and tries the new version out while visitors
+still see the old one. If something fails, the old version keeps running. If you use a preview such as `1.1.0-alpha.1`,
+you are offered previews too.
+
+This needs the PHP extensions `curl`, `openssl` and `zip`, and PHP must be able to write to the folder of the application.
+To switch it off, copy `config.sample.php` to `config.php` and set `'updates' => false`.
+
+**By FTP:** this always works, and the settings page tells you if an update needs it.
+
 1. Make a copy of the folder `data` and, if you have one, of `config.php`.
 2. Upload the folder `versions` of the new version into the folder on your web hosting. The version you have been using
    stays next to it.
@@ -78,8 +88,8 @@ Copy `config.sample.php` to `config.php` and set:
    replaced: `data` holds your account, your tokens and your lists.
 
 **Going back:** write the name of the previous folder in `versions` into the second line of
-the file `current.php`. You can delete older
-folders in `versions`, but not the one that `current.php` names.
+the file `current.php`. Updates from the settings page keep the previous version and delete older ones. You can delete older
+folders in `versions` yourself, but not the one that `current.php` names.
 
 The settings page shows which version is running. The [changelog](CHANGELOG.md) says what is new.
 

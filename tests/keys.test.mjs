@@ -75,6 +75,7 @@ before(() => {
   for (const name of ['repo', 'bin', 'fake']) mkdirSync(join(dir, name));
   cpSync('app', join(repo, 'app'), { recursive: true, filter: (path) => !/\/data\/.|config\.php$/.test(path) });
   cpSync('tools', join(repo, 'tools'), { recursive: true });
+  cpSync('composer.json', join(repo, 'composer.json'));
   cpSync('tools/ptl-keys', tool);
   if (process.platform === 'darwin') { // leaves the real clipboard alone, Linux has no such program
     writeFileSync(join(dir, 'fake/pbcopy'), '#!/bin/sh\ncat >/dev/null\n');
@@ -129,6 +130,7 @@ test('sets up both keys and publishes the first list', async () => {
   refused(workflow('check-seal', `ptl-seal:1.0.0:${git('rev-parse', 'main')}:AAAA`, join(dir, 'sealed')), /no key list/);
   publishList(firstList);
   assert.equal(git('ls-files', 'keys'), 'keys/keys.sig\nkeys/keys.txt\nkeys/reserve.pub');
+  assert.equal(readFileSync(join(repo, 'app/versions/dev/src/reserve.pub'), 'utf8'), readFileSync(join(repo, 'keys/reserve.pub'), 'utf8'));
 });
 
 test('never stores the reserve key or an open key', () => {
@@ -165,7 +167,7 @@ test('seals a version', async () => {
   firstSeal = await seal('mac');
   release(firstSeal);
   const update = readFileSync(join(dir, 'sealed/update.txt'), 'utf8');
-  assert.match(update, /^pass-the-list update 1\nversion 1\.0\.0\ncommit [0-9a-f]{40}\n/);
+  assert.match(update, /^pass-the-list update 1\nversion 1\.0\.0\ncommit [0-9a-f]{40}\nphp 8\.1\n/);
   assert.equal(update.match(/^entry /gm).length, 5);
   assert.equal(update.match(/^file /gm).length, git('ls-files', 'app/versions/dev').split('\n').length);
   assert.match(await check('mac'), /Key list 1: genuine\n.*: valid\nv1\.0\.0: genuine\n/);

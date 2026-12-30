@@ -16,7 +16,7 @@ composer test
 `composer test:unit` runs only the unit tests. The integration tests start the application with the built-in PHP
 server and talk to it over HTTP.
 
-The list editor in `app/versions/dev/assets/admin.js` is tested in Chrome. This needs Node.js 20 or newer:
+The list editor, the page “API” and an update are tested in Chrome. This needs Node.js 20 or newer:
 
 ```sh
 npm install --no-save --no-package-lock playwright-core@1.65.2
@@ -52,6 +52,7 @@ Bring! can only import lists from a public address, not from localhost.
 | `app/versions/dev/src/functions.php` | Pure functions without side effects, covered by unit tests |
 | `app/versions/dev/src/app.php`, `auth.php` | Storage and JSON, account and tokens |
 | `app/versions/dev/src/assets.php` | Which styles, scripts and pictures are delivered to whom |
+| `app/versions/dev/src/update.php` | Updates from the settings page: checks signatures, installs and tries out a new version |
 | `app/versions/dev/src/page.php`, `admin.php`, `docs.php` | HTML frame and texts, pages of the admin area, its page “API” |
 | `tools/package.sh` | Puts together what people upload |
 | `tools/ptl-keys`, `keys/` | Seals releases, and the published list of valid keys |
@@ -62,7 +63,12 @@ The folder is always called `versions/dev` here. Only the package gives it the n
 several versions next to each other. `app/current.php` names the active one. The entry points and `app/start.php` have to work with every version, so avoid changing them.
 
 Stored files in `app/data` survive updates. If you add a field to them, the code has to cope with files without it. Set the
-default in `readList()`.
+default in `readList()`. The previous version must be able to read them too: people can go back to it, and it still runs
+while the new one is being tried out. So never rename or remove a field that it needs.
+
+An update runs in the old version until the browser has opened the new one with the address `?trial=…`. Keep `passTrial()`,
+otherwise the versions before yours cannot install it. A change to `app/start.php` or an entry point means that everybody
+has to install that version by FTP.
 
 ## Pull requests
 
@@ -92,4 +98,4 @@ tools/install-ptl-keys
 ```
 
 It also creates, replaces and revokes keys. The result is a line for the workflow “Key list”, which stores the signed
-list in the folder `keys`. `node --test tests/keys.test.mjs` plays through all of this with keys that are thrown away.
+list in the folder `keys` and the public reserve key in the application. `node --test tests/keys.test.mjs` plays through all of this with keys that are thrown away.

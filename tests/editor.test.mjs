@@ -1,7 +1,9 @@
-// Runs the list editor and the API page in a real browser. Needs playwright-core and Chrome, see CONTRIBUTING.md.
+// Runs the list editor, the API page and an update in a real browser. Needs playwright-core and Chrome, see CONTRIBUTING.md.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,7 +20,7 @@ let server, browser, context, page, dialogs;
 
 before(async () => {
   cpSync('app', dir, { recursive: true, filter: (path) => !/\/data\/.|config\.php$/.test(path) });
-  server = spawn(PHP, ['-S', `127.0.0.1:${PORT}`, '-t', dir], { stdio: 'ignore' });
+  server = spawn(PHP, ['-d', 'opcache.enable=0', '-S', `127.0.0.1:${PORT}`, '-t', dir], { stdio: 'ignore' });
   for (let i = 0; i < 100 && !await fetch(ADMIN).catch(() => null); i++) await new Promise((done) => setTimeout(done, 50));
   browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' });
   context = await browser.newContext({ locale: 'en-US' });
@@ -199,4 +201,78 @@ test('tries out the API with a token', async () => {
   await page.fill('#deleteList [name=id]', id);
   assert.match(await send('deleteList'), /^204/);
   assert.equal(stored().length, 0);
+});
+
+test('installs an update and refuses one that does not work', async () => {
+  const [reserve, seal] = [1, 2].map(() => generateKeyPairSync('ec', { namedCurve: 'P-384' }));
+  const key = (pair) => pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const signature = (pair, text) => sign('sha384', Buffer.from(text), pair.privateKey).toString('base64');
+  const hash = (content) => createHash('sha384').update(content).digest('hex');
+  const files = {};
+  const publish = (version, change = {}) => {
+    const source = join(dir, 'versions/dev');
+    const contents = {};
+    for (const entry of readdirSync(source, { recursive: true, withFileTypes: true }).filter((found) => found.isFile())) {
+      const path = join(entry.parentPath ?? entry.path, entry.name).slice(source.length + 1);
+      const content = readFileSync(join(source, path));
+      contents[path] = path === 'src/app.php' ? Buffer.from(String(content).replace(/VERSION = '.*'/, `VERSION = '${version}'`)) : content;
+      if (change[path]) contents[path] = Buffer.from(change[path]);
+    }
+    const entries = ['start.php', 'admin/index.php', 'api/lists.php', 'assets/index.php', 'lists/index.php'];
+    const text = `pass-the-list update 1\nversion ${version}\ncommit ${'0'.repeat(40)}\nphp 8.1\n${
+      Object.entries(contents).map(([path, content]) => `file ${hash(content)} ${path}\n`).join('')}${
+      entries.map((path) => `entry ${hash(readFileSync(join(dir, path)))} ${path}\n`).join('')}`;
+    const zip = join(dir, 'data/release.zip');
+    execFileSync(PHP, ['-r', `
+      $zip = new ZipArchive();
+      $zip->open($argv[1], ZipArchive::CREATE | ZipArchive::OVERWRITE);
+      foreach (json_decode(stream_get_contents(STDIN), true) as $path => $content) {
+          $zip->addFromString("pass-the-list/versions/$argv[2]/$path", base64_decode($content));
+      }
+      $zip->close();`, '--', zip, version], { input: JSON.stringify(Object.fromEntries(Object.entries(contents).map(([path, content]) => [path, content.toString('base64')]))) });
+    files[`/releases/download/v${version}/pass-the-list-v${version}.zip`] = readFileSync(zip);
+    rmSync(zip);
+    files['/releases/latest/download/update.txt'] = files[`/releases/download/v${version}/update.txt`] = text;
+    files['/releases/latest/download/update.sig'] = files[`/releases/download/v${version}/update.sig`] = signature(seal, text);
+    files['/releases.atom'] = `<link rel="alternate" href="${hub}/releases/tag/v${version}"/>`;
+  };
+  const github = createServer((request, answer) => {
+    answer.statusCode = files[request.url] === undefined ? 404 : 200;
+    answer.end(files[request.url]);
+  });
+  await new Promise((done) => github.listen(0, '127.0.0.1', done));
+  const hub = `http://127.0.0.1:${github.address().port}`;
+  try {
+    const list = `pass-the-list keys 1\nnumber 1\ndate 2027-01-31\nkey ${key(seal)}\n`;
+    files['/keys/keys.txt'] = list;
+    files['/keys/keys.sig'] = signature(reserve, list);
+    writeFileSync(join(dir, 'versions/dev/src/reserve.pub'), `${key(reserve)}\n`);
+    const updater = join(dir, 'versions/dev/src/update.php');
+    writeFileSync(updater, readFileSync(updater, 'utf8')
+      .replace('https://raw.githubusercontent.com/hollesse/pass-the-list/main', hub)
+      .replaceAll('https://github.com/hollesse/pass-the-list', hub)
+      .replace("UPDATE_PROTOCOL = 'https'", "UPDATE_PROTOCOL = 'http'"));
+    const install = async () => {
+      await page.goto(`${ADMIN}?page=settings`);
+      await page.click('[value=search-update]');
+      await page.fill('[data-install] [name=password]', 'a-long-password');
+      await page.click('[value=install-update]');
+      await page.waitForSelector('main > p.message');
+      return page.textContent('main');
+    };
+
+    publish('98.0.0', { 'list.php': '<?php this does not work' });
+    const failed = await install();
+    assert.match(failed, /The new version does not work/);
+    assert.doesNotMatch(failed, /Version 98/);
+
+    publish('99.0.0');
+    const text = await install();
+    assert.match(text, /The update is installed\./);
+    assert.match(text, /Version 99\.0\.0/);
+    assert.match(readFileSync(join(dir, 'current.php'), 'utf8'), /\n99\.0\.0\n$/);
+    assert.deepEqual(readdirSync(join(dir, 'versions')).filter((name) => name[0] !== '.').sort(), ['99.0.0', 'dev']);
+  } finally {
+    github.close();
+  }
 });

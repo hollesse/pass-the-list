@@ -5,6 +5,14 @@
 const ROOT = __DIR__;
 
 return (function (): string {
+    // While an update is being installed, the browser of the admin tries out the new version with a secret address.
+    $trial = is_string($_GET['trial'] ?? null) ? hash('sha256', $_GET['trial']) : '';
+    $content = $trial === '' ? '' : (string) @file_get_contents(ROOT . '/data/trial.php');
+    if (preg_match('/^<\?php exit; \?>\s+([a-f0-9]{64}) (\d+) ([a-z0-9][a-z0-9.-]*)\s*$/Di', $content, $match)
+        && hash_equals($match[1], $trial) && (int) $match[2] > time() && is_dir(ROOT . "/versions/$match[3]")) {
+        ini_set('display_errors', '0'); // so that an error leads to status 500
+        return ROOT . "/versions/$match[3]";
+    }
     // Read as text. The first line keeps web servers from showing which version is running.
     $content = (string) @file_get_contents(ROOT . '/current.php');
     $found = preg_match('/^<\?php exit; \?>\s+([a-z0-9][a-z0-9.-]*)\s*$/Di', $content, $match);

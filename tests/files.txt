@@ -47,6 +47,8 @@ none    app/versions/dev/src/docs.php
 none    app/versions/dev/src/functions.php
 none    app/versions/dev/src/openapi.php
 none    app/versions/dev/src/page.php
+none    app/versions/dev/src/reserve.pub
+none    app/versions/dev/src/update.php
 
 repo    .github/ISSUE_TEMPLATE/bug.yml
 repo    .github/ISSUE_TEMPLATE/config.yml
@@ -77,12 +79,14 @@ repo    tests/Integration/ApiTest.php
 repo    tests/Integration/DocumentationTest.php
 repo    tests/Integration/FilesTest.php
 repo    tests/Integration/ServerTestCase.php
+repo    tests/Integration/UpdateTest.php
 repo    tests/Integration/VersionTest.php
 repo    tests/Unit/AddressTest.php
 repo    tests/Unit/AuthorizationTest.php
 repo    tests/Unit/ListsTest.php
 repo    tests/Unit/PageTest.php
 repo    tests/Unit/RecipeTest.php
+repo    tests/Unit/UpdateTextsTest.php
 repo    tests/bootstrap.php
 repo    tests/editor.test.mjs
 repo    tests/files.txt
