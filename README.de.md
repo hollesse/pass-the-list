@@ -48,6 +48,10 @@ location ~ \.php$ {
     fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
     fastcgi_pass unix:/run/php/php-fpm.sock;
 }
+
+location ~ /\.ht {
+    deny all;
+}
 ```
 
 Adressen müssen nicht umgeschrieben werden. Achte bei anderen

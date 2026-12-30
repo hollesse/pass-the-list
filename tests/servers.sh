@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Tests the application behind a real web server. Needs Docker: tests/servers.sh apache|nginx
+# shellcheck disable=SC2015 # "a && b || stop"
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 dir=$(mktemp -d)
@@ -76,6 +77,34 @@ equal 'pages of a version cannot be opened directly' 404 "$(status "$base/$versi
 hidden 'admin page needs the session' "$base/admin/" Groceries
 equal 'admin page shows the list' 1 "$(browser "$base/admin/" | grep -cF '>Groceries</a></h3>')"
 equal 'style sheet is delivered' 200 "$(status "$base/$version/assets/ds.css")"
+
+# Every file of the release, as tests/files.txt says. A page that needs a list or a session gets one.
+while read -r access file; do
+  case "$access" in '' | '#'* | repo) continue ;; esac
+  path=${file#app/}
+  path=${path/versions\/dev/$version}
+  [ -f "$dir/pass-the-list/$path" ] || fail "$file is missing"
+  [ "$file" != app/lists/index.php ] || path="lists/index.php?id=${url##*=}"
+  code=$(curl -s -o "$dir/body" -w '%{http_code}' "$base/$path")
+  case "$access" in
+    none) case "$code" in 403 | 404) ;; *) [ ! -s "$dir/body" ] || fail "$file can be opened ($code)" ;; esac ;;
+    public)
+      case "$code" in 200 | 30?) ;; *) fail "$file cannot be opened ($code)" ;; esac
+      if grep -qF 'name="password"' "$dir/body"; then fail "$file asks to sign in"; fi
+      ;;
+    login)
+      grep -qF 'name="password"' "$dir/body" && ! grep -qF 'value="sign-out"' "$dir/body" || fail "$file does not ask to sign in"
+      browser "$base/$path" | grep -qF 'value="sign-out"' || fail "$file does not work after signing in"
+      ;;
+    token)
+      [ "$code" = 401 ] && [ "$(status -b "$dir/cookies" "$base/$path")" = 401 ] || fail "$file does not need a token"
+      equal "$file works with a token" 200 "$(status -H "$auth" "$base/$path")"
+      ;;
+    *) fail "unknown word $access in tests/files.txt" ;;
+  esac
+done < "$root/tests/files.txt"
+echo 'ok   every file can be opened by whom it should'
+
 equal 'delete 204' 204 "$(status -H "$auth" -X DELETE "$base/api/lists.php?id=${url##*=}")"
 browser -o /dev/null -d "form=$form&action=switch-off" "$base/admin/"
 equal 'admin page can be switched off' 404 "$(status "$base/admin/")"

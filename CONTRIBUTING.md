@@ -69,6 +69,8 @@ default in `readList()`.
 - Update both readme files and both language versions of the website if they are affected.
 - Components live in `website/ds.css` and are shown in `website/designsystem.html`. The application uses copies in
   `app/versions/dev/assets`, a test makes sure that they are identical.
+- List every new file in `tests/files.txt`: whether it is part of a release, and who can open it on the web hosting.
+  Otherwise a test fails.
 - Add a line to `CHANGELOG.md`.
 
 ## Releases

@@ -7,6 +7,7 @@ This project follows [Semantic Versioning](https://semver.org).
 - New page “API” in the admin area: it shows the description of the API, sends requests and offers `openapi.yaml` as a download. Only visible after signing in
 - Releases are sealed with a key that is not on GitHub. This prepares updates from the admin page
 - The ZIP file only contains what belongs on the web hosting, without readme files, license, changelog and API description
+- The rules for Nginx also protect the `.htaccess` files
 
 ## 0.1.0-alpha.2 (2026-12-30)
 

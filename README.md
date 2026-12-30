@@ -50,6 +50,10 @@ location ~ \.php$ {
     fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
     fastcgi_pass unix:/run/php/php-fpm.sock;
 }
+
+location ~ /\.ht {
+    deny all;
+}
 ```
 
 No URL rewriting is needed. With any other server, make sure that it runs

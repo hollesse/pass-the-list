@@ -1,0 +1,100 @@
+# Every file of the repository has to be listed here, tests/Integration/FilesTest.php checks that.
+#
+# repo    stays in the repository, is not part of a release
+#
+# All other files are part of a release. The first word says who can open them on the web hosting:
+#
+# public  everybody
+# login   only people who are signed in to the admin page, others see the form to sign in
+# token   only with a valid API token
+# none    nobody, the web server refuses the file or shows an empty page
+#
+# These files are requested in the tests, also behind Apache and Nginx (tests/servers.sh).
+
+none    app/.htaccess
+login   app/admin/index.php
+token   app/api/lists.php
+none    app/config.sample.php
+public  app/current.txt
+none    app/data/.htaccess
+none    app/data/index.html
+public  app/index.php
+public  app/lists/index.php
+none    app/start.php
+none    app/versions/dev/admin.php
+none    app/versions/dev/api.php
+public  app/versions/dev/assets/admin.js
+public  app/versions/dev/assets/api.js
+public  app/versions/dev/assets/bag.svg
+public  app/versions/dev/assets/ds.css
+public  app/versions/dev/assets/flag-de.svg
+public  app/versions/dev/assets/flag-en.svg
+public  app/versions/dev/assets/logo.svg
+public  app/versions/dev/assets/share.js
+public  app/versions/dev/assets/share.png
+none    app/versions/dev/list.php
+none    app/versions/dev/src/.htaccess
+none    app/versions/dev/src/admin.php
+none    app/versions/dev/src/app.php
+none    app/versions/dev/src/auth.php
+none    app/versions/dev/src/docs.php
+none    app/versions/dev/src/functions.php
+none    app/versions/dev/src/index.html
+none    app/versions/dev/src/openapi.php
+none    app/versions/dev/src/page.php
+
+repo    .github/ISSUE_TEMPLATE/bug.yml
+repo    .github/ISSUE_TEMPLATE/config.yml
+repo    .github/ISSUE_TEMPLATE/feature.yml
+repo    .github/dependabot.yml
+repo    .github/workflows/ci.yml
+repo    .github/workflows/keys.yml
+repo    .github/workflows/pages.yml
+repo    .github/workflows/release.yml
+repo    .gitignore
+repo    CHANGELOG.md
+repo    CONTRIBUTING.md
+repo    LICENSE
+repo    README.de.md
+repo    README.md
+repo    SECURITY.md
+repo    composer.json
+repo    composer.lock
+repo    examples/nginx.conf
+repo    keys/keys.sig
+repo    keys/keys.txt
+repo    keys/reserve.pub
+repo    openapi.yaml
+repo    phpunit.xml
+repo    redocly.yaml
+repo    tests/Integration/AdminTest.php
+repo    tests/Integration/ApiTest.php
+repo    tests/Integration/DocumentationTest.php
+repo    tests/Integration/FilesTest.php
+repo    tests/Integration/ServerTestCase.php
+repo    tests/Integration/VersionTest.php
+repo    tests/Unit/AddressTest.php
+repo    tests/Unit/AuthorizationTest.php
+repo    tests/Unit/ListsTest.php
+repo    tests/Unit/PageTest.php
+repo    tests/Unit/RecipeTest.php
+repo    tests/bootstrap.php
+repo    tests/editor.test.mjs
+repo    tests/files.txt
+repo    tests/keys.test.mjs
+repo    tests/servers.sh
+repo    tools/install-ptl-keys
+repo    tools/openapi.php
+repo    tools/package.sh
+repo    tools/ptl-keys
+repo    website/bag.svg
+repo    website/de/index.html
+repo    website/designsystem.html
+repo    website/ds.css
+repo    website/flag-de.svg
+repo    website/flag-en.svg
+repo    website/groceries.de.svg
+repo    website/groceries.svg
+repo    website/index.html
+repo    website/logo.svg
+repo    website/social.png
