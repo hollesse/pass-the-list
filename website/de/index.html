@@ -43,6 +43,7 @@
     <div class="stack">
       <p>In Bring! teilst du eine ganze Liste mit festen Leuten. Für einen Grillabend oder ein Wochenende im Ferienhaus ist das zu viel.</p>
       <p>Pass the List gibt jeder Liste eine eigene Seite auf Zeit. Wer den Link bekommt, liest sie dort und übernimmt sie in Bring!. Auch Apps können Listen anlegen, über eine kleine API.</p>
+      <p>Deine Rezepte sammelst du hier auch, mit Bild, Portionen und Schritten. Du bestimmst, welche einen Link haben.</p>
       <h3>Gut für</h3>
       <ul class="list">
         <li>Grillabende, Urlaube und „bring das bitte mit“</li>
@@ -91,9 +92,12 @@ Content-Type: application/json
   <div class="features">
     <div><h3>Läuft auf einfachem Webspace</h3><p>PHP mit Apache oder Nginx genügt. Du brauchst weder Docker noch einen Datenbankserver oder einen Build-Schritt.</p></div>
     <div><h3>Kein Bring!-Passwort nötig</h3><p>Der Link nutzt den Rezept-Import, den Bring! für Webseiten anbietet. Dein Konto gibst du nirgends ein.</p></div>
-    <div><h3>Ein Token pro App</h3><p>Lege API-Tokens mit oder ohne Ablaufdatum an und sperre sie einzeln. Öffentlich sind nur die Seiten der Listen.</p></div>
+    <div><h3>Ein Token pro App</h3><p>Lege API-Tokens mit oder ohne Ablaufdatum an und sperre sie einzeln. Öffentlich sind nur Listen und geteilte Rezepte.</p></div>
     <div><h3>Tippen oder einfügen</h3><p>Gib Artikel einzeln ein oder füge eine ganze Liste ein. Du kannst sie später bearbeiten, der Link bleibt gleich.</p></div>
     <div><h3>Verwaltung</h3><p>Alle Listen und Tokens auf einen Blick. Brauchst du die Seite nicht, schaltest du sie ab.</p></div>
+    <div><h3>Deine Rezepte</h3><p>Sammle sie mit Bild und Schritten und finde sie über Name oder Zutat. Sie bleiben, bis du sie löschst.</p></div>
+    <div><h3>Für beliebig viele Leute</h3><p>Ändere die Portionen, und die Mengen passen sich an. Aus mehreren Rezepten wird eine Einkaufsliste, gleiche Zutaten zusammengezählt.</p></div>
+    <div><h3>Privat oder geteilt</h3><p>Den Link jedes Rezepts schaltest du ein und aus. Auch private lassen sich in Bring! übernehmen.</p></div>
     <div><h3>Listen laufen ab</h3><p>Du bestimmst, wie lange eine Liste verfügbar ist, höchstens 30 Tage.</p></div>
     <div><h3>Updates mit einem Klick</h3><p>Auf Wunsch suchen die Einstellungen eine neue Version, prüfen ihre Echtheit und probieren sie vor dem Umschalten aus.</p></div>
     <div><h3>Dokumentierte API</h3><p>Eine <a href="https://github.com/hollesse/pass-the-list/blob/main/openapi.yaml">OpenAPI-Datei</a> beschreibt alles, ausprobieren kannst du es in der Verwaltung. Mehrfache Artikel werden addiert.</p></div>

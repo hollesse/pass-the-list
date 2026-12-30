@@ -43,6 +43,7 @@
     <div class="stack">
       <p>In Bring! you share a whole list with fixed people. For a barbecue or a weekend away that is too much.</p>
       <p>Pass the List gives each list its own temporary page. Whoever gets the link can read it there and add it to Bring!. Apps can create lists too, through a small API.</p>
+      <p>It also keeps your recipes, with picture, servings and steps. You decide which ones have a link.</p>
       <h3>Use it for</h3>
       <ul class="list">
         <li>barbecues, holidays and “could you bring this, please”</li>
@@ -90,9 +91,12 @@ Content-Type: application/json
   <div class="features">
     <div><h3>Runs on simple web hosting</h3><p>All you need is PHP with Apache or Nginx. No Docker, no database server and no build step.</p></div>
     <div><h3>No Bring! password needed</h3><p>The link uses the recipe import that Bring! offers for websites. You never enter your account.</p></div>
-    <div><h3>A token for every app</h3><p>Create API tokens with or without an expiry date and revoke each one on its own. Only the pages of the lists are public.</p></div>
+    <div><h3>A token for every app</h3><p>Create API tokens with or without an expiry date and revoke each one on its own. Only lists and shared recipes are public.</p></div>
     <div><h3>Type or paste</h3><p>Enter items one by one or paste a whole list. You can edit it later, the link stays the same.</p></div>
     <div><h3>Admin page</h3><p>See all lists and tokens at a glance. If you do not need the page, you can switch it off.</p></div>
+    <div><h3>Your recipes</h3><p>Collect them with a picture and steps and find them by name or ingredient. They stay until you delete them.</p></div>
+    <div><h3>For any number of people</h3><p>Change the servings, and the amounts follow. Several recipes become one shopping list, with equal ingredients added up.</p></div>
+    <div><h3>Private or shared</h3><p>You turn the link of each recipe on and off. Private ones can be added to Bring! too.</p></div>
     <div><h3>Lists expire</h3><p>You choose how long a list is available, at most 30 days.</p></div>
     <div><h3>Updates with one click</h3><p>When you ask for it, the settings page finds a new version, checks that it is genuine and tries it out before switching.</p></div>
     <div><h3>Documented API</h3><p>An <a href="https://github.com/hollesse/pass-the-list/blob/main/openapi.yaml">OpenAPI file</a> describes everything, and you can try it out on the admin page. Duplicate items are added up.</p></div>

@@ -4,14 +4,25 @@ declare(strict_types=1);
 // Functions without side effects: no files, no headers, no output. Tested in tests/Unit.
 
 const MAX_ITEMS = 200;
+const MAX_STEPS = 50;
+const MAX_STEP = 1000; // characters
+const DEFAULT_SERVINGS = 4;
+const MAX_SERVINGS = 100;
+const MAX_MINUTES = 2880;
+const MAX_IMAGE = 2097152; // bytes
+const MAX_IMAGE_SIDE = 4096;
 const DEFAULT_HOURS = 24;
 const MAX_HOURS = 720;
 const LANGUAGES = ['en', 'de']; // the first one is the default
 const MIN_PASSWORD = 12;
 const MAX_PASSWORD = 72; // bytes
 
-/** @return array{0: array, 1: list<array{pointer: string, message: string}>} */
-function validate(mixed $body): array
+/**
+ * Checks what an app sends to the API: a list, or a recipe.
+ *
+ * @return array{0: array, 1: list<array{pointer: string, message: string}>}
+ */
+function validate(mixed $body, bool $isRecipe = false): array
 {
     $errors = [];
     $fail = function (string $pointer, string $message) use (&$errors): void {
@@ -40,12 +51,18 @@ function validate(mixed $body): array
         $fail('', 'Must be a JSON object');
         return [[], $errors];
     }
-    $unknown($body, ['title', 'items', 'expiresInHours', 'language'], '');
+    $integer = function (string $key, int $max, ?int $default) use ($body, $fail): mixed {
+        $value = property_exists($body, $key) ? $body->$key : $default;
+        if (property_exists($body, $key) && (!is_int($value) || $value < 1 || $value > $max)) {
+            $fail("/$key", "Must be an integer from 1 to $max");
+        }
+        return $value;
+    };
+    $unknown($body, ['title', 'items', 'language', ...($isRecipe ? ['servings', 'minutes', 'steps', 'image', 'shared'] : ['expiresInHours'])], '');
     $title = $text($body, 'title', 120, '', true);
-    $hours = property_exists($body, 'expiresInHours') ? $body->expiresInHours : DEFAULT_HOURS;
-    if (!is_int($hours) || $hours < 1 || $hours > MAX_HOURS) {
-        $fail('/expiresInHours', 'Must be an integer from 1 to ' . MAX_HOURS);
-    }
+    $more = $isRecipe
+        ? ['servings' => $integer('servings', MAX_SERVINGS, DEFAULT_SERVINGS), 'minutes' => $integer('minutes', MAX_MINUTES, null)]
+        : ['hours' => $integer('expiresInHours', MAX_HOURS, DEFAULT_HOURS)];
     $language = property_exists($body, 'language') ? $body->language : LANGUAGES[0];
     if (!in_array($language, LANGUAGES, true)) {
         $fail('/language', 'Must be one of: ' . implode(', ', LANGUAGES));
@@ -79,25 +96,56 @@ function validate(mixed $body): array
         }
         $items[] = $item;
     }
-    return [['title' => $title, 'items' => $items, 'hours' => $hours, 'language' => $language], $errors];
+    if ($isRecipe) {
+        $steps = property_exists($body, 'steps') ? $body->steps : [];
+        if (!is_array($steps) || count($steps) > MAX_STEPS) {
+            $fail('/steps', 'Must be an array with at most ' . MAX_STEPS . ' entries');
+            $steps = [];
+        }
+        foreach ($steps as $i => $step) {
+            $steps[$i] = shortText($step, MAX_STEP);
+            if ($steps[$i] === null) {
+                $fail("/steps/$i", 'Must be text with 1 to ' . MAX_STEP . ' characters');
+            }
+        }
+        $image = null;
+        if (property_exists($body, 'image')) {
+            $image = is_string($body->image) ? cleanJpeg((string) base64_decode($body->image, true)) : null;
+            if ($image === null) {
+                $fail('/image', 'Must be a JPEG picture in Base64, at most 2 MiB and ' . MAX_IMAGE_SIDE . ' pixels per side');
+            }
+        }
+        $shared = property_exists($body, 'shared') ? $body->shared : true;
+        if (!is_bool($shared)) {
+            $fail('/shared', 'Must be true or false');
+        }
+        $more += ['steps' => $steps, 'image' => $image, 'shared' => $shared];
+    }
+    return [['title' => $title, 'items' => $items, 'language' => $language] + $more, $errors];
 }
 
 /**
  * Merges items with equal names: equal units are added up, singular and plural count as equal, other units go in front of the notes.
+ * An item can have a "text" instead of an amount if it cannot be added up, such as "2 to 3".
  *
+ * @param ?callable(float, string): string $format how a sum with its unit is written
  * @return list<array{name: string, amount: string, note: string}>
  */
-function mergeItems(array $items, string $language): array
+function mergeItems(array $items, string $language, ?callable $format = null): array
 {
+    $format ??= fn (float $sum, string $unit) => trim(rtrim(rtrim(number_format($sum, 3, '.', ''), '0'), '.') . " $unit");
     $merged = [];
     foreach ($items as $item) {
         $key = lower($item['name']);
-        $merged[$key] ??= ['name' => $item['name'], 'amounts' => [], 'notes' => []];
+        $merged[$key] ??= ['name' => $item['name'], 'amounts' => [], 'texts' => [], 'notes' => []];
         if ($item['amount'] !== null) {
             $unit = $item['unit'] ?? '';
             $sameUnit = unitKey($unit, $language);
             $merged[$key]['amounts'][$sameUnit]['sum'] = ($merged[$key]['amounts'][$sameUnit]['sum'] ?? 0) + $item['amount'];
             $merged[$key]['amounts'][$sameUnit]['units'][] = $unit;
+        }
+        if (isset($item['text'])) {
+            $merged[$key]['texts'][] = $item['text'];
         }
         if ($item['note'] !== null && !in_array($item['note'], $merged[$key]['notes'], true)) {
             $merged[$key]['notes'][] = $item['note'];
@@ -107,10 +155,9 @@ function mergeItems(array $items, string $language): array
     foreach ($merged as $m) {
         $amounts = [];
         foreach ($m['amounts'] as ['sum' => $sum, 'units' => $units]) {
-            $number = rtrim(rtrim(number_format($sum, 3, '.', ''), '0'), '.');
-            $unit = count($units) === 1 ? $units[0] : unitForSum($sum, $units, $language);
-            $amounts[] = trim("$number $unit");
+            $amounts[] = $format($sum, count($units) === 1 ? $units[0] : unitForSum($sum, $units, $language));
         }
+        array_push($amounts, ...$m['texts']);
         $first = (string) array_shift($amounts);
         $notes = array_merge(array_map(fn ($a) => "+ $a", $amounts), $m['notes']);
         $result[] = ['name' => $m['name'], 'amount' => $first, 'note' => implode(', ', $notes)];
@@ -202,6 +249,110 @@ function unitForSum(float $sum, array $units, string $language): string
     return $form;
 }
 
+const FRACTIONS = ['½' => 1 / 2, '⅓' => 1 / 3, '⅔' => 2 / 3, '¼' => 1 / 4, '¾' => 3 / 4, '⅕' => 1 / 5, '⅙' => 1 / 6, '⅛' => 1 / 8, '⅜' => 3 / 8, '⅝' => 5 / 8, '⅞' => 7 / 8];
+
+/** 2, 1.5, 1/2, 1 1/2, 1½ */
+function numberPattern(): string
+{
+    $fraction = '[' . implode('', array_keys(FRACTIONS)) . ']';
+    return "(?:\d+\s+\d+[\/⁄]\d+|\d+(?:[.,\/⁄]\d+)?(?:\s?$fraction)?|$fraction)";
+}
+
+/** The value of what numberPattern() finds. "1.000" is a thousand in German, "1,000" in English. */
+function readNumber(string $text, string $language): float
+{
+    if (preg_match($language === 'de' ? '/^[1-9]\d{0,2}\.\d{3}$/' : '/^[1-9]\d{0,2},\d{3}$/', $text)) {
+        return (float) strtr($text, ['.' => '', ',' => '']);
+    }
+    preg_match('/^(?:(\d+)\s+)?(?:(\d+)[\/⁄](\d+)|(\d+(?:[.,]\d+)?)?\s?(\D)?)$/u', $text, $m, PREG_UNMATCHED_AS_NULL);
+    $fraction = isset($m[2]) ? (int) $m[2] / max(1, (int) $m[3]) : 0;
+    return (int) ($m[1] ?? 0) + $fraction + (float) strtr($m[4] ?? '0', ',', '.') + (FRACTIONS[$m[5] ?? ''] ?? 0);
+}
+
+/**
+ * Takes a typed amount apart: "2 to 3 cans (400 g)" has the numbers 2 and 3, the unit "cans" and the size "(400 g)".
+ *
+ * @return ?array{from: float, to: ?float, between: string, unit: string, size: string} null if it does not start with a number
+ */
+function readAmount(string $amount, string $language): ?array
+{
+    $one = numberPattern();
+    if (!preg_match("/^($one)(?:(\s?[-–]\s?|\s(?:to|bis)\s)($one))?\s*([^()]*?)\s*(\(.*)?$/iu", $amount, $m)) {
+        return null;
+    }
+    return [
+        'from' => readNumber($m[1], $language),
+        'to' => ($m[3] ?? '') === '' ? null : readNumber($m[3], $language),
+        'between' => $m[2] ?? '',
+        'unit' => $m[4] ?? '',
+        'size' => $m[5] ?? '',
+    ];
+}
+
+const METRIC = ['mg', 'g', 'kg', 'ml', 'cl', 'dl', 'l', 'gramm', 'kilogramm', 'kilo', 'milliliter', 'liter', 'gram', 'kilogram', 'millilitre', 'litre'];
+
+/** A number as people write it in a recipe: 1½ cups, but 1.5 l. The larger it is, the more it is rounded. */
+function formatNumber(float $number, string $unit, string $language): string
+{
+    $whole = floor($number + 0.02);
+    if ($number < 20 && !in_array(unitKey($unit, $language), METRIC, true)) {
+        foreach (array_slice(FRACTIONS, 0, 5) as $sign => $value) {
+            if (abs($number - $whole - $value) < 0.02) {
+                return ($whole > 0 ? (int) $whole : '') . $sign;
+            }
+        }
+    }
+    $decimals = $number >= 20 ? 0 : ($number >= 10 ? 1 : 2);
+    $text = number_format(max($number, 0.01), $decimals, $language === 'de' ? ',' : '.', '');
+    return $decimals === 0 ? $text : rtrim(rtrim($text, '0'), ',.');
+}
+
+/** The amount for another number of servings. Without a number, such as "a little", it stays the same. */
+function scaleAmount(string $amount, float $factor, string $language): string
+{
+    $read = $factor === 1.0 ? null : readAmount($amount, $language);
+    if ($read === null) {
+        return $amount;
+    }
+    [$from, $to] = [$read['from'] * $factor, $read['to'] === null ? null : $read['to'] * $factor];
+    $unit = $read['unit'] === '' ? '' : unitForSum($to ?? $from, [$read['unit']], $language);
+    $numbers = formatNumber($from, $unit, $language) . ($to === null ? '' : $read['between'] . formatNumber($to, $unit, $language));
+    return implode(' ', array_filter([$numbers, $unit, $read['size']], fn ($part) => $part !== ''));
+}
+
+/** The items of a recipe for another number of servings. */
+function scaleItems(array $recipe, int $servings): array
+{
+    return array_map(
+        fn ($item) => ['amount' => scaleAmount($item['amount'], $servings / $recipe['servings'], $recipe['language'])] + $item,
+        $recipe['items'],
+    );
+}
+
+/** The items of an app for a recipe. They are not merged, because a recipe can need something twice. */
+function recipeItems(array $items, string $language): array
+{
+    return array_merge(...array_map(fn ($item) => mergeItems([$item], $language, fn ($amount, $unit) => trim(
+        rtrim(rtrim(number_format($amount, 3, $language === 'de' ? ',' : '.', ''), '0'), ',.') . " $unit",
+    )), $items));
+}
+
+/** One shopping list for several recipes, whose items are already scaled. */
+function shoppingItems(array $items, string $language): array
+{
+    return mergeItems(array_map(function (array $item) use ($language): array {
+        $read = readAmount($item['amount'], $language);
+        $isNumber = $read !== null && $read['to'] === null;
+        return [
+            'name' => $item['name'],
+            'amount' => $isNumber ? $read['from'] : null,
+            'unit' => $isNumber ? trim("$read[unit] $read[size]") : null,
+            'text' => $isNumber || $item['amount'] === '' ? null : $item['amount'],
+            'note' => $item['note'] === '' ? null : $item['note'],
+        ];
+    }, $items), $language, fn ($sum, $unit) => trim(formatNumber($sum, $unit, $language) . " $unit"));
+}
+
 /**
  * Splits a typed line into amount, name and note. The script of the admin page uses the same pattern, so it only
  * contains what PHP and JavaScript both understand.
@@ -210,8 +361,7 @@ function linePattern(): string
 {
     // Not preg_quote(), because JavaScript rejects some of what it escapes.
     $escape = fn (string $unit) => preg_replace('~[.*+?^$|()\[\]{}/\\\\]~', '\\\\$0', $unit);
-    $fraction = '[½⅓⅔¼¾⅕⅙⅛⅜⅝⅞]';
-    $one = "(?:\d+\s+\d+[\/⁄]\d+|\d+(?:[.,\/⁄]\d+)?(?:\s?$fraction)?|$fraction)"; // 2, 1.5, 1/2, 1 1/2, 1½
+    $one = numberPattern();
     $number = "$one(?:\s?[-–]\s?$one|\s(?:to|bis)\s$one)?";
     $unit = '(?:' . implode('|', array_map($escape, array_merge(...array_merge(...array_values(UNITS))))) . ')\.?(?=\s)';
     // A size may follow the unit: 1 can (400 g) tomatoes. "of" is left out: 2 cloves of garlic. After a bare number the name has to start with a letter, so "3.5 % milk" stays whole.
@@ -233,21 +383,22 @@ function lower(string $s): string
 }
 
 /** The schema.org recipe that Bring! reads, safe to place inside a script element. */
-function recipeJson(string $title, array $ingredients): string
+function recipeJson(string $title, array $ingredients, int $servings = 1, array $more = []): string
 {
     return json_encode([
         '@context' => 'https://schema.org',
         '@type' => 'Recipe',
         'name' => $title,
-        'recipeYield' => '1',
+        'recipeYield' => (string) $servings,
         'recipeIngredient' => $ingredients,
+        ...$more,
     ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
 }
 
-function bringUrl(string $url): string
+function bringUrl(string $url, int $servings = 1): string
 {
     return 'https://api.getbring.com/rest/bringrecipes/deeplink?' . http_build_query([
-        'url' => $url, 'source' => 'web', 'baseQuantity' => 1, 'requestedQuantity' => 1,
+        'url' => $url, 'source' => 'web', 'baseQuantity' => $servings, 'requestedQuantity' => $servings,
     ], '', '&');
 }
 
@@ -289,6 +440,67 @@ function describeList(array $list, string $base): array
     ];
 }
 
+/** The address of a recipe. Bring! reads the amounts from the page, so it needs the servings if they have been changed. */
+function recipeUrl(array $recipe, string $base, ?int $servings = null, ?string $pass = null): string
+{
+    return "$base/recipes/?" . http_build_query(['id' => $recipe['id']]
+        + ($servings === null || $servings === $recipe['servings'] ? [] : ['servings' => $servings])
+        + ($pass === null ? [] : ['pass' => $pass]), '', '&');
+}
+
+/** What the API says about a stored recipe. Without sharing it, there is no address that works. */
+function describeRecipe(array $recipe, string $base): array
+{
+    $url = $recipe['shared'] ? recipeUrl($recipe, $base) : null;
+    return [
+        'id' => $recipe['id'],
+        'title' => $recipe['title'],
+        'language' => $recipe['language'],
+        'servings' => $recipe['servings'],
+        'minutes' => $recipe['minutes'],
+        'shared' => $recipe['shared'],
+        'url' => $url,
+        'bringUrl' => $url === null ? null : bringUrl($url, $recipe['servings']),
+        'createdAt' => gmdate('Y-m-d\TH:i:s\Z', $recipe['created']),
+    ];
+}
+
+/**
+ * A JPEG picture without the data around it, such as the place where a photo was taken. Null if it is not one, or too
+ * large. Needs no PHP extension.
+ */
+function cleanJpeg(string $bytes): ?string
+{
+    if (strlen($bytes) > MAX_IMAGE || !str_starts_with($bytes, "\xFF\xD8\xFF")) {
+        return null;
+    }
+    $size = @getimagesizefromstring($bytes);
+    if (!$size || $size[2] !== IMAGETYPE_JPEG || max($size[0], $size[1]) > MAX_IMAGE_SIDE) {
+        return null;
+    }
+    $clean = "\xFF\xD8";
+    $at = 2;
+    while (isset($bytes[$at + 3]) && $bytes[$at] === "\xFF") {
+        $marker = ord($bytes[$at + 1]);
+        $end = $at + 2 + unpack('n', $bytes, $at + 2)[1];
+        if ($marker === 0xDA) { // picture data follows, up to the next marker
+            if (!preg_match('/\xFF[^\x00\xD0-\xD7\xFF]/', $bytes, $match, PREG_OFFSET_CAPTURE, $end)) {
+                return null;
+            }
+            $end = $match[0][1];
+        }
+        // Drops comments and application data, except the header, the colour profile and the colour transformation.
+        if ($marker !== 0xFE && ($marker < 0xE0 || $marker > 0xEF || in_array($marker, [0xE0, 0xE2, 0xEE], true))) {
+            $clean .= substr($bytes, $at, $end - $at);
+        }
+        $at = $end;
+        if (substr($bytes, $at, 2) === "\xFF\xD9") {
+            return "$clean\xFF\xD9"; // what comes after the end is dropped too
+        }
+    }
+    return null;
+}
+
 /** The language the browser prefers, out of those that exist. */
 function preferredLanguage(string $accept): string
 {
@@ -318,6 +530,18 @@ function remainingTime(int $seconds, string $language): string
         default => [max(1, intdiv($seconds, 60)), 2],
     };
     return $count . ' ' . DURATIONS[$language][$unit][$count === 1 ? 0 : 1];
+}
+
+/** "1 hour 30 minutes" */
+function cookingTime(int $minutes, string $language): string
+{
+    $parts = [];
+    foreach ([1 => intdiv($minutes, 60), 2 => $minutes % 60] as $unit => $count) {
+        if ($count > 0) {
+            $parts[] = $count . ' ' . DURATIONS[$language][$unit][$count === 1 ? 0 : 1];
+        }
+    }
+    return implode(' ', $parts);
 }
 
 /** "1 day", "30 days" */

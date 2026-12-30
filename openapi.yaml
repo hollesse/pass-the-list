@@ -2,13 +2,13 @@ openapi: 3.1.0
 info:
   title: Pass the List
   version: 0.1.0-alpha.5
-  summary: Turn shopping lists into links for the Bring! shopping app
+  summary: Turn shopping lists and recipes into links for the Bring! shopping app
   description: |
-    Send items with amounts and get back two links: the public page of the list and one that opens it in Bring!.
+    Send a list or a recipe and get back two links: its public page and one that opens it in Bring!.
 
-    The page of a list is public, because the Bring! server has to read it.
-    It expires after the chosen time. The API requires a token,
-    which you create on the admin page.
+    These pages are public, because the Bring! server has to read them. A list expires after the chosen time. A recipe
+    stays until you delete it, and its page works as long as you share it. The API requires a token, which you create
+    on the admin page.
 
     Any request to the API can also be answered with 405 (method not allowed, see the `Allow` header) or
     500 (internal error), both as defined in RFC 9457. From version 1.0.0 on, only new optional fields
@@ -29,7 +29,9 @@ security:
   - token: []
 tags:
   - name: Lists
-    description: Create, view and delete lists
+    description: Create, view and delete shopping lists, which expire
+  - name: Recipes
+    description: Create, view and delete recipes, which stay
 paths:
   /api/lists.php:
     get:
@@ -156,6 +158,140 @@ paths:
           content:
             text/html:
               schema: { type: string }
+  /api/recipes.php:
+    get:
+      tags: [Recipes]
+      operationId: getRecipes
+      summary: Show all recipes, newest first
+      responses:
+        '200':
+          description: All recipes, also those that are not shared
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recipes]
+                properties:
+                  recipes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Recipe'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/HttpsRequired' }
+    post:
+      tags: [Recipes]
+      operationId: createRecipe
+      summary: Create a recipe
+      description: |
+        The ingredients stay as they are, also if one appears twice. Bring! reads name, picture, servings and
+        ingredients, but not the steps.
+      requestBody:
+        required: true
+        description: At most 3 MiB.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewRecipe'
+            examples:
+              soup:
+                summary: Recipe with steps
+                value:
+                  title: Carrot soup
+                  servings: 4
+                  minutes: 35
+                  language: en
+                  items:
+                    - { name: Carrots, amount: 500, unit: g }
+                    - { name: Vegetable stock, amount: 1, unit: l }
+                    - { name: Ginger, note: a small piece }
+                  steps:
+                    - Peel and slice the carrots and the ginger.
+                    - Cook them in the stock for 20 minutes, then blend.
+              private:
+                summary: Not shared
+                value:
+                  title: Pancakes
+                  servings: 2
+                  shared: false
+                  items:
+                    - { name: Eggs, amount: 3 }
+      responses:
+        '201':
+          description: Recipe has been created
+          headers:
+            Location:
+              description: Address of the public page, missing if the recipe is not shared
+              schema: { type: string, format: uri }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Recipe'
+              example:
+                id: 7c1e4b9a2d5f4038b6a1c9e0d7f25834
+                title: Carrot soup
+                language: en
+                servings: 4
+                minutes: 35
+                shared: true
+                url: https://example.org/pass-the-list/recipes/?id=7c1e4b9a2d5f4038b6a1c9e0d7f25834
+                bringUrl: https://api.getbring.com/rest/bringrecipes/deeplink?url=https%3A%2F%2Fexample.org%2Fpass-the-list%2Frecipes%2F%3Fid%3D7c1e4b9a2d5f4038b6a1c9e0d7f25834&source=web&baseQuantity=4&requestedQuantity=4
+                createdAt: '2027-01-04T18:00:00Z'
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/HttpsRequired' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        '422':
+          description: The input does not match the schema
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Invalid input
+                status: 422
+                errors:
+                  - pointer: /servings
+                    message: Must be an integer from 1 to 100
+        '500': { $ref: '#/components/responses/Problem' }
+    delete:
+      tags: [Recipes]
+      operationId: deleteRecipe
+      summary: Delete a recipe and its picture
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Recipe has been deleted
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/HttpsRequired' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /recipes/:
+    get:
+      tags: [Recipes]
+      operationId: showRecipe
+      summary: Public page of a recipe
+      description: |
+        HTML page with a schema.org recipe as JSON-LD. This is the page Bring! reads.
+        If the recipe is not available, the page follows `Accept-Language`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: servings
+          in: query
+          description: Shows the amounts for this number of servings. Without it, the page shows the recipe as it is stored.
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        '200':
+          description: Page of the recipe
+          content:
+            text/html:
+              schema: { type: string }
+        '404':
+          description: Unknown or not shared
+          content:
+            text/html:
+              schema: { type: string }
 components:
   securitySchemes:
     token:
@@ -215,6 +351,52 @@ components:
           description: The list is no longer available after this many hours.
         language:
           $ref: '#/components/schemas/Language'
+    NewRecipe:
+      type: object
+      additionalProperties: false
+      required: [title, items]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Name of the recipe.
+        servings:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 4
+          description: How many servings the amounts are for. Best always send it.
+        minutes:
+          type: integer
+          minimum: 1
+          maximum: 2880
+          description: How long it takes. Leave it out if you do not know.
+        items:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: The ingredients.
+          items:
+            $ref: '#/components/schemas/Item'
+        steps:
+          type: array
+          maxItems: 50
+          description: How to prepare it, one text per step and without numbers.
+          items: { type: string, minLength: 1, maxLength: 1000 }
+        image:
+          type: string
+          contentEncoding: base64
+          contentMediaType: image/jpeg
+          description: |
+            Picture of the dish, a JPEG file with at most 2 MiB and 4096 pixels per side. Data such as the place where a
+            photo was taken is removed, but also its orientation, so rotate the picture before you send it.
+        shared:
+          type: boolean
+          default: true
+          description: Whether everybody with the link can see the recipe. You can change it on the admin page.
+        language:
+          $ref: '#/components/schemas/Language'
     Language:
       type: string
       enum: [en, de]
@@ -271,6 +453,26 @@ components:
           description: Opens the list in Bring!. Open this link on your phone.
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
+    Recipe:
+      type: object
+      required: [id, title, language, servings, minutes, shared, url, bringUrl, createdAt]
+      properties:
+        id: { type: string, pattern: '^[a-f0-9]{32}$' }
+        title: { type: string }
+        language:
+          $ref: '#/components/schemas/Language'
+        servings: { type: integer }
+        minutes: { type: [integer, 'null'] }
+        shared: { type: boolean }
+        url:
+          type: [string, 'null']
+          format: uri
+          description: Public page of the recipe, null if it is not shared.
+        bringUrl:
+          type: [string, 'null']
+          format: uri
+          description: Opens the recipe in Bring!, null if it is not shared.
+        createdAt: { type: string, format: date-time }
     Problem:
       type: object
       required: [title, status]

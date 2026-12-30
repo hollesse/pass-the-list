@@ -1,4 +1,4 @@
-// Runs the list editor, the API page and an update in a real browser. Needs playwright-core and Chrome, see CONTRIBUTING.md.
+// Runs the editors, the API page and an update in a real browser. Needs playwright-core and Chrome, see CONTRIBUTING.md.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
@@ -15,7 +15,7 @@ const PORT = process.env.PORT ?? '8765';
 const ADMIN = `http://127.0.0.1:${PORT}/admin/`;
 const dir = mkdtempSync(join(tmpdir(), 'pass-the-list-'));
 const data = (start) => readdirSync(join(dir, 'data')).filter((name) => name.startsWith(start)).map((name) => join(dir, 'data', name));
-const stored = () => data('list-').map((file) => JSON.parse(readFileSync(file, 'utf8').split('\n')[1]));
+const stored = (kind = 'list') => data(`${kind}-`).map((file) => JSON.parse(readFileSync(file, 'utf8').split('\n')[1]));
 let server, browser, context, page, dialogs;
 
 before(async () => {
@@ -36,7 +36,7 @@ after(async () => {
   rmSync(dir, { recursive: true });
 });
 beforeEach(async () => {
-  data('list-').forEach((file) => rmSync(file));
+  ['list-', 'recipe-', 'image-'].flatMap(data).forEach((file) => rmSync(file));
   await page?.close();
   page = await context.newPage();
   dialogs = [];
@@ -56,12 +56,12 @@ const type = async (line) => {
   await page.fill('[data-new]', line);
   await page.press('[data-new]', 'Enter');
 };
-const paste = (text) => page.$eval('[data-new]', (field, value) => {
+const paste = (text, into = '[data-new]') => page.$eval(into, (field, value) => {
   const clipboardData = new DataTransfer();
   clipboardData.setData('text', value);
   field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
 }, text);
-const save = () => Promise.all([page.waitForNavigation(), page.click('[value=save-list]')]);
+const save = (what = 'list') => Promise.all([page.waitForNavigation(), page.click(`[value=save-${what}]`)]);
 
 test('reads every line like the server', async () => {
   const cases = JSON.parse(execFileSync(PHP, ['-r', `
@@ -74,7 +74,7 @@ test('reads every line like the server', async () => {
     echo json_encode(array_map(fn ($line) => [$line, parseLine($line)], $lines));
   `]));
   assert.ok(cases.length > 200);
-  await page.$eval('[data-editor]', (editor) => { editor.dataset.max = 9999; });
+  await page.$eval('[data-lines=items]', (lines) => { lines.dataset.max = 9999; });
   await paste(cases.map(([line]) => line).join('\n'));
   assert.deepEqual(await rows(), cases.map(([, item]) => [item.amount, item.name, item.note]));
 });
@@ -100,6 +100,60 @@ test('adds, corrects, removes and saves entries', async () => {
   ]);
   await page.goto(`${ADMIN}?page=edit`);
   assert.deepEqual(await rows(), [], 'A saved list does not come back');
+});
+
+const STEPS = '[data-lines=steps]';
+const steps = () => page.$$eval(`${STEPS} li textarea`, (all) => all.map((step) => step.value));
+
+test('adds, sorts, removes and saves steps of a recipe', async () => {
+  await page.goto(`${ADMIN}?page=edit-recipe`);
+  await page.fill('[name=title]', 'Soup');
+  await type('1 leek');
+  await page.setViewportSize({ width: 1280, height: 1600 }); // nothing scrolls while dragging
+  await page.fill(`${STEPS} [data-new]`, '2. stays as typed');
+  await page.press(`${STEPS} [data-new]`, 'Enter');
+  await paste('1. Cut\n\n2) Cook 5 minutes\n- Serve\n3 eggs go in last', `${STEPS} [data-new]`);
+  assert.deepEqual(await steps(), ['2. stays as typed', 'Cut', 'Cook 5 minutes', 'Serve', '3 eggs go in last']);
+  assert.deepEqual(await rows().then((all) => all.length), 1 + 5, 'items and steps do not mix');
+
+  await page.click(`${STEPS} li:nth-child(1) [data-remove]`);
+  const grip = (row) => page.locator(`${STEPS} li:nth-child(${row}) [data-grip]`);
+  await grip(3).press('ArrowUp');
+  await page.keyboard.press('ArrowUp'); // the grip keeps the focus
+  await page.keyboard.press('ArrowUp');
+  assert.deepEqual(await steps(), ['Serve', 'Cut', 'Cook 5 minutes', '3 eggs go in last']);
+  const drag = async (from, to, isDropped = true) => {
+    await grip(from).scrollIntoViewIfNeeded();
+    const [start, end] = [await grip(from).boundingBox(), await grip(to).boundingBox()];
+    await page.mouse.move(start.x + 10, start.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(end.x + 10, end.y + 20, { steps: 5 });
+    if (!isDropped) await page.keyboard.press('Escape');
+    await page.mouse.up();
+  };
+  await drag(1, 3);
+  assert.deepEqual(await steps(), ['Cut', 'Cook 5 minutes', 'Serve', '3 eggs go in last']);
+  await drag(4, 1);
+  assert.deepEqual(await steps(), ['3 eggs go in last', 'Cut', 'Cook 5 minutes', 'Serve']);
+  await drag(1, 2, false);
+  assert.deepEqual(await steps(), ['3 eggs go in last', 'Cut', 'Cook 5 minutes', 'Serve'], 'Escape cancels');
+  await drag(1, 4);
+
+  // At the edge of a small screen the page scrolls along.
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await grip(4).evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const box = await grip(4).boundingBox();
+  await page.mouse.move(box.x + 10, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 10, 5, { steps: 5 });
+  await page.waitForFunction(() => scrollY < 100);
+  await page.mouse.up();
+  assert.deepEqual(await steps(), ['3 eggs go in last', 'Cut', 'Cook 5 minutes', 'Serve']);
+  await grip(1).press('ArrowDown');
+  for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
+  await page.fill(`${STEPS} [data-new]`, 'Enjoy');
+  await save('recipe');
+  assert.deepEqual(stored('recipe')[0].steps, ['Cut', 'Cook 5 minutes', 'Serve', '3 eggs go in last', 'Enjoy']);
 });
 
 test('says when there are too many entries and keeps them', async () => {
@@ -172,6 +226,83 @@ test('keeps the entries of a list that has disappeared', async () => {
   assert.deepEqual(stored()[0].items.map((item) => item.name), ['Bread', 'Milk']);
 });
 
+test('makes the picture of a recipe smaller and keeps everything when the session has expired', async () => {
+  await page.goto(`${ADMIN}?page=edit-recipe`);
+  const png = Buffer.from(await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 2800, height: 1400 });
+    canvas.getContext('2d').fillRect(0, 0, 2000, 1400);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  const choose = (buffer, name = 'dish.png') => page.setInputFiles('[type=file]', { name, mimeType: 'image/png', buffer });
+  await choose(Buffer.from('no picture'));
+  await page.waitForSelector('[data-picture] [role=alert]:not([hidden])');
+  await choose(png);
+  await page.waitForSelector('[data-picture] canvas:not([hidden])');
+  assert.equal(await page.locator('[data-picture] [role=alert]').isVisible(), false);
+  await page.fill('[name=title]', 'Soup');
+  await page.fill('[name=servings]', '6');
+  await type('1 leek');
+  await paste('Cut\nCook', `${STEPS} [data-new]`);
+  await page.fill(`${STEPS} [data-new]`, 'Serve');
+  data('session-').forEach((file) => rmSync(file));
+  await save('recipe');
+  await signIn(page);
+  await page.waitForSelector('[data-restored]:not([hidden])');
+  await page.waitForSelector('[data-picture] canvas:not([hidden])');
+  await save('recipe');
+  const [recipe] = stored('recipe');
+  assert.deepEqual([recipe.title, recipe.servings, recipe.steps], ['Soup', 6, ['Cut', 'Cook', 'Serve']]);
+  const { width, height } = await page.$eval('.photo', (photo) => photo.decode().then(() => ({ width: photo.naturalWidth, height: photo.naturalHeight })));
+  assert.deepEqual([width, height], [1400, 700]);
+
+  await page.click('a[href*="edit-recipe"]');
+  await page.waitForSelector('[data-picture] canvas:not([hidden])');
+  await page.click('[data-clear]');
+  await save('recipe');
+  assert.equal(data('image-').length, 0);
+});
+
+test('turns the link of a recipe on and off', async () => {
+  await page.goto(`${ADMIN}?page=edit-recipe`);
+  await page.fill('[name=title]', 'Soup');
+  await type('Carrots');
+  await save('recipe');
+  assert.equal(await page.locator('[data-share]').count(), 0);
+  const choose = async (value) => {
+    await page.click('.choice summary');
+    await Promise.all([page.waitForNavigation(), page.click(`[value=${value}]`)]);
+  };
+  await choose('share-recipe');
+  assert.equal(stored('recipe')[0].shared, true);
+  assert.equal((await fetch(await page.getAttribute('[data-share]', 'data-share'))).status, 200);
+  await choose('unshare-recipe');
+  assert.equal(stored('recipe')[0].shared, false);
+  assert.equal(await page.locator('[data-share]').count(), 0);
+  await page.click('.choice summary');
+  assert.ok(await page.locator('.choice form').isVisible());
+  await page.mouse.click(4, 600); // next to it
+  assert.equal(await page.locator('.choice form').isVisible(), false);
+});
+
+test('finds recipes by words from their names and ingredients', async () => {
+  for (const [title, item] of [['Crème brûlée', 'Eggs'], ['Soup', 'Carrots']]) {
+    await page.goto(`${ADMIN}?page=edit-recipe`);
+    await page.fill('[name=title]', title);
+    await type(item);
+    await save('recipe');
+  }
+  await page.goto(`${ADMIN}?page=recipes`);
+  const found = async (words) => {
+    await page.fill('[type=search]', words);
+    return page.$$eval('.tiles li:not([hidden]) h3', (all) => all.map((title) => title.textContent));
+  };
+  assert.deepEqual(await found('BRULEE egg'), ['Crème brûlée']);
+  assert.deepEqual(await found('carrot'), ['Soup']);
+  assert.deepEqual(await found('soup egg'), []);
+  assert.ok(await page.locator('[data-no-match]').isVisible());
+  assert.equal((await found('')).length, 2);
+});
+
 test('tries out the API with a token', async () => {
   await page.goto(`${ADMIN}?page=tokens`);
   await page.fill('[name=name]', 'Test');
@@ -218,7 +349,7 @@ test('installs an update and refuses one that does not work', async () => {
       contents[path] = path === 'src/app.php' ? Buffer.from(String(content).replace(/VERSION = '.*'/, `VERSION = '${version}'`)) : content;
       if (change[path]) contents[path] = Buffer.from(change[path]);
     }
-    const entries = ['start.php', 'admin/index.php', 'api/lists.php', 'assets/index.php', 'lists/index.php'];
+    const entries = ['start.php', 'admin/index.php', 'api/lists.php', 'api/recipes.php', 'assets/index.php', 'lists/index.php', 'recipes/index.php'];
     const text = `pass-the-list update 1\nversion ${version}\ncommit ${'0'.repeat(40)}\nphp 8.1\n${
       Object.entries(contents).map(([path, content]) => `file ${hash(content)} ${path}\n`).join('')}${
       entries.map((path) => `entry ${hash(readFileSync(join(dir, path)))} ${path}\n`).join('')}`;

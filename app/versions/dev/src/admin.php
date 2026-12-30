@@ -3,26 +3,28 @@ declare(strict_types=1);
 
 // Builds the pages of the admin area. Everything they do is in ../admin.php.
 
-const PAGES = ['lists', 'tokens', 'api', 'settings'];
+const PAGES = ['lists', 'recipes', 'tokens', 'api', 'settings'];
+// Pages that are not in the menu, with the one they belong to.
+const SUBPAGES = ['edit' => 'lists', 'recipe' => 'recipes', 'edit-recipe' => 'recipes', 'shopping' => 'recipes'];
 const LIST_DAYS = [1, 3, 7, 14, 30];
 
-/** The page that is asked for: "lists" unless the address names another one. "edit" is not in the menu. */
+/** The page that is asked for: "lists" unless the address names another one. */
 function page(): string
 {
-    return in_array($_GET['page'] ?? null, [...PAGES, 'edit'], true) ? $_GET['page'] : PAGES[0];
+    return in_array($_GET['page'] ?? null, [...PAGES, ...array_keys(SUBPAGES)], true) ? $_GET['page'] : PAGES[0];
 }
 
-function pageUrl(string $page, string $message = ''): string
+function pageUrl(string $page, string $message = '', string $id = ''): string
 {
-    $query = http_build_query(array_filter(['page' => $page === PAGES[0] ? '' : $page, 'message' => $message]));
+    $query = http_build_query(array_filter(['page' => $page === PAGES[0] ? '' : $page, 'id' => $id, 'message' => $message]), '', '&');
     return './' . ($query === '' ? '' : "?$query");
 }
 
-/** The address of the page that is open, without messages. */
-function currentUrl(): string
+/** The address of the page that is open. */
+function currentUrl(string $message = ''): string
 {
     $id = $_GET['id'] ?? null;
-    return pageUrl(page()) . (page() === 'edit' && isListId($id) ? "&id=$id" : '');
+    return pageUrl(page(), $message, isset(SUBPAGES[page()]) && isListId($id) ? $id : '');
 }
 
 /** Changes the language of the admin page. */
@@ -73,36 +75,47 @@ function sendForm(string $key, ?string $error, string $fields): never
 
 /**
  * @param ?string $newToken shown once on the page "tokens"
- * @param ?array $draft content of the form on the page "edit"
+ * @param ?array $draft content of the form on the pages "edit" and "edit-recipe", or the recipe on the page "recipe"
  * @param array $update result of a step on the page "settings"
  */
 function showPage(string $session, string $page, ?string $newToken = null, ?array $draft = null, ?string $error = null, array $update = []): never
 {
     $t = texts();
     $hidden = '<input type="hidden" name="form" value="' . formToken($session) . '">';
+    $message = $error ?? $_GET['message'] ?? null;
+    $message = $error !== null || in_array($message, ['listSaved', 'listDeleted', 'recipeSaved', 'recipeDeleted', 'recipeShared', 'recipePrivate', 'tokenDeleted', 'updated', 'failed'], true)
+        ? '<p class="message" role="' . ($error !== null || $message === 'failed' ? 'alert' : 'status') . "\">{$t[$message]}</p>"
+        : '';
     $content = match ($page) {
         'lists' => listsPage(),
         'tokens' => tokensPage($hidden, $newToken),
         'api' => apiPage(),
         'settings' => settingsPage($hidden, $update),
         'edit' => editPage($hidden, $draft),
+        'recipes' => recipesPage(),
+        'recipe' => recipePage($hidden, $draft, $message),
+        'edit-recipe' => editRecipePage($hidden, $draft),
+        'shopping' => shoppingPage($hidden),
     };
-    $dialogs = ['lists' => 'delete-list', 'tokens' => 'delete-token', 'settings' => 'switch-off'];
-    $dialog = isset($dialogs[$page]) ? confirmation($dialogs[$page], $hidden, pageUrl($page)) : '';
+    $dialogs = ['lists' => 'delete-list', 'tokens' => 'delete-token', 'settings' => 'switch-off', 'recipe' => 'delete-recipe'];
+    $dialog = isset($dialogs[$page]) ? confirmation($dialogs[$page], $hidden, pageUrl(SUBPAGES[$page] ?? $page)) : '';
 
-    $message = $error ?? $_GET['message'] ?? null;
-    $message = $error !== null || in_array($message, ['listSaved', 'listDeleted', 'tokenDeleted', 'updated', 'failed'], true)
-        ? '<p class="message" role="' . ($error !== null || $message === 'failed' ? 'alert' : 'status') . "\">{$t[$message]}</p>"
-        : '';
     $links = implode('', array_map(
-        fn ($name) => '<a href="' . pageUrl($name) . '"' . ($name === ($page === 'edit' ? 'lists' : $page) ? ' aria-current="page"' : '') . ">{$t[$name]}</a>",
+        fn ($name) => '<a href="' . pageUrl($name) . '"' . ($name === (SUBPAGES[$page] ?? $page) ? ' aria-current="page"' : '') . ">{$t[$name]}</a>",
         PAGES,
     ));
+    $message = $page === 'recipe' ? '' : $message; // stands next to the buttons there
     $brand = brand('../');
     $icon = MENU_ICON;
     $languages = languageMenu();
 
-    $heading = $t[$page === 'edit' && $draft['id'] === '' ? 'newList' : $page];
+    $isNew = ($draft['id'] ?? null) === '';
+    $heading = match (true) {
+        $page === 'recipe' => '', // stands on the receipt
+        $isNew => '<h1>' . $t[$page === 'edit' ? 'newList' : 'newRecipe'] . '</h1>',
+        default => "<h1>$t[$page]</h1>",
+    };
+    $band = $page === 'recipe' ? 'band sun slim' : 'band slim';
 
     sendPage($error === null ? 200 : 422, text($page) . ' · Pass the List', '../', <<<HTML
     <header class="band sun tight">
@@ -114,8 +127,8 @@ function showPage(string $session, string $page, ?string $newToken = null, ?arra
         $languages
       </nav>
     </header>
-    <main class="band slim stack">
-      <h1>$heading</h1>
+    <main class="$band stack">
+      $heading
       $message
       $content
     </main>
@@ -144,69 +157,108 @@ function listsPage(): string
     return "<div class=\"actions\"><a class=\"button primary\" href=\"$new\">{$t['newList']}</a></div>\n$lists";
 }
 
-const ITEM_LABELS = ['amount' => 'amount', 'name' => 'item', 'note' => 'note'];
-
-/** Amount, name and note of each item, and a field for new ones. The script splits what is typed or pasted there. */
+/** The page for a new list or for changing one. */
 function editPage(string $hidden, array $draft): string
 {
     $t = texts();
     $id = h($draft['id']);
     $title = h($draft['title']);
-    $action = pageUrl('edit') . ($id === '' ? '' : "&amp;id=$id");
+    $action = h(pageUrl('edit', id: $draft['id']));
     $options = $draft['expires'] === null ? '' : '<option value="keep">'
         . h(sprintf(text('keep'), remainingTime($draft['expires'] - time(), language()))) . '</option>';
     foreach (LIST_DAYS as $days) {
         $selected = $draft['days'] === (string) $days ? ' selected' : '';
         $options .= "<option value=\"$days\"$selected>" . h(dayCount($days, language())) . '</option>';
     }
-    $languages = '';
-    foreach (LANGUAGE_NAMES as $code => $name) {
-        $languages .= "<option value=\"$code\"" . ($draft['language'] === $code ? ' selected' : '') . ">$name</option>";
-    }
-    $rows = implode("\n", array_map(editRow(...), $draft['items']));
-    $template = editRow(['amount' => '', 'name' => '', 'note' => '']);
-    $heads = implode('', array_map(fn ($label) => '<span>' . h(text($label)) . '</span>', ITEM_LABELS));
+    $languages = languageField($draft['language']);
+    $items = itemLines($draft['items'], ['items', 'item', 'newItem', 'itemsText', 'tooLong']);
     $pattern = h(linePattern());
-    $max = MAX_ITEMS;
     return <<<HTML
-    <form class="stack" method="post" action="$action" data-editor data-max="$max" data-too-many="{$t['tooLong']}" data-pattern="$pattern">
+    <form class="stack" method="post" action="$action" data-editor="edit" data-pattern="$pattern">
       <p class="message" role="status" data-restored hidden>{$t['restored']}</p>
       $hidden<input type="hidden" name="id" value="$id">
       <label class="field">{$t['title']}<input name="title" value="$title" required maxlength="120" autocomplete="off" placeholder="{$t['titleExample']}"></label>
-      <div class="lines">
-        <h2 class="label" id="items">{$t['items']}</h2>
-        <div class="heads" aria-hidden="true">$heads</div>
-        <ul class="rows" aria-labelledby="items">
-    $rows
-        </ul>
-        <div class="add">
-          <input name="items[]" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="{$t['itemExample']}" aria-label="{$t['newItem']}" aria-describedby="hint" data-new>
-          <button class="button" type="button" data-add>{$t['addItem']}</button>
-        </div>
-        <p class="note" id="hint">{$t['itemsText']}</p>
-      </div>
+      $items
       <div class="row">
         <label class="field">{$t['availableFor']}<select name="days">$options</select></label>
-        <label class="field">{$t['pageLanguage']}<select name="language">$languages</select></label>
+        $languages
       </div>
       <div class="actions"><button class="button primary" name="action" value="save-list">{$t['save']}</button><a class="button" href="./">{$t['cancel']}</a></div>
-      <template>$template</template>
     </form>
     HTML;
 }
 
+/**
+ * The items of a list or recipe, with a field for new ones. The script splits what is typed or pasted there.
+ *
+ * @param array $keys texts: heading, name of an item, label and hint of the field for new ones, error for too many
+ */
+function itemLines(array $items, array $keys): string
+{
+    $t = texts();
+    [$heading, $name, $new, $hint, $tooMany] = $keys;
+    $rows = implode("\n", array_map(fn ($item) => editRow($item, $name), $items));
+    $template = editRow(['amount' => '', 'name' => '', 'note' => ''], $name);
+    $max = MAX_ITEMS;
+    return <<<HTML
+    <div class="lines" data-lines="items" data-max="$max" data-too-many="{$t[$tooMany]}">
+        <h2 class="label" id="items">{$t[$heading]}</h2>
+        <div class="heads" aria-hidden="true"><span>{$t['amount']}</span><span>{$t[$name]}</span><span>{$t['note']}</span></div>
+        <ul class="rows" aria-labelledby="items">
+    $rows
+        </ul>
+        <div class="add">
+          <input name="items[]" maxlength="200" autocomplete="off" enterkeyhint="done" placeholder="{$t['itemExample']}" aria-label="{$t[$new]}" aria-describedby="hint" data-new>
+          <button class="button" type="button" data-add>{$t['addItem']}</button>
+        </div>
+        <p class="note" id="hint">{$t[$hint]}</p>
+        <template>$template</template>
+      </div>
+    HTML;
+}
+
 /** What was read from a line, in fields that can be corrected. */
-function editRow(array $item): string
+function editRow(array $item, string $name): string
 {
     $fields = '';
-    foreach (['amount', 'name', 'note'] as $key) {
+    foreach (['amount' => 'amount', 'name' => $name, 'note' => 'note'] as $key => $label) {
         $value = h($item[$key]);
-        $label = h(text(ITEM_LABELS[$key]));
+        $label = h(text($label));
         $required = $key === 'name' ? ' required' : '';
         $fields .= "<input name=\"{$key}s[]\" value=\"$value\"$required maxlength=\"200\" autocomplete=\"off\" enterkeyhint=\"done\" placeholder=\"$label\" aria-label=\"$label\">";
     }
     $remove = h(text('remove'));
     return "<li>$fields<button class=\"button danger\" type=\"button\" data-remove aria-label=\"$remove\">" . TRASH_ICON . '</button></li>';
+}
+
+function stepLines(array $steps): string
+{
+    $t = texts();
+    $rows = implode("\n", array_map(editStep(...), $steps));
+    $template = editStep('');
+    [$max, $length] = [MAX_STEPS, MAX_STEP];
+    return <<<HTML
+    <div class="lines" data-lines="steps" data-max="$max" data-too-many="{$t['stepsTooLong']}">
+        <h2 class="label" id="steps">{$t['steps']}</h2>
+        <ol class="rows texts" role="list" aria-labelledby="steps">
+    $rows
+        </ol>
+        <div class="add">
+          <textarea name="steps[]" rows="2" maxlength="$length" enterkeyhint="done" placeholder="{$t['stepExample']}" aria-label="{$t['newStep']}" aria-describedby="steps-hint" data-new></textarea>
+          <button class="button" type="button" data-add>{$t['addItem']}</button>
+        </div>
+        <p class="note" id="steps-hint">{$t['stepsText']}</p>
+        <template>$template</template>
+      </div>
+    HTML;
+}
+
+function editStep(string $step): string
+{
+    $t = texts();
+    return "<li><div class=\"card\"><button class=\"grip\" type=\"button\" data-grip title=\"{$t['move']}\" aria-label=\"{$t['move']}\">" . GRIP_ICON . '</button>'
+        . "<textarea name=\"steps[]\" rows=\"2\" maxlength=\"" . MAX_STEP . "\" enterkeyhint=\"done\" aria-label=\"{$t['step']}\">" . h($step) . '</textarea>'
+        . "<button class=\"button danger\" type=\"button\" data-remove aria-label=\"{$t['remove']}\">" . TRASH_ICON . '</button></div></li>';
 }
 
 function tokensPage(string $hidden, ?string $newToken): string
@@ -308,6 +360,7 @@ function confirmation(string $action, string $hidden, string $url): string
     $t = texts();
     [$key, $label] = [
         'delete-list' => ['askList', TRASH_ICON . $t['delete']],
+        'delete-recipe' => ['askRecipe', TRASH_ICON . $t['delete']],
         'delete-token' => ['askToken', TRASH_ICON . $t['delete']],
         'switch-off' => ['askOff', $t['switchOffButton']],
     ][$action];

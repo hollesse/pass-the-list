@@ -16,7 +16,7 @@ composer test
 `composer test:unit` runs only the unit tests. The integration tests start the application with the built-in PHP
 server and talk to it over HTTP.
 
-The list editor, the page “API” and an update are tested in Chrome. This needs Node.js 20 or newer:
+The editors, the page “API” and an update are tested in Chrome. This needs Node.js 20 or newer:
 
 ```sh
 npm install --no-save --no-package-lock playwright-core@1.65.2
@@ -47,13 +47,15 @@ Bring! can only import lists from a public address, not from localhost.
 | Path | Content |
 | --- | --- |
 | `app/` | The application |
-| `app/api/`, `app/lists/`, `app/admin/`, `app/assets/` | Entry points with one line each. They load the active version through `app/start.php` |
-| `app/versions/dev/` | The program: `api.php`, `list.php` for public pages, `admin.php`, `asset.php` for styles and pictures |
+| `app/api/`, `app/lists/`, `app/recipes/`, `app/admin/`, `app/assets/` | Entry points with one line each. They load the active version through `app/start.php` |
+| `app/versions/dev/` | The program: `api.php` and `recipes.php` for the API, `list.php` and `recipe.php` for public pages, `admin.php`, `asset.php` for styles and pictures |
 | `app/versions/dev/src/functions.php` | Pure functions without side effects, covered by unit tests |
 | `app/versions/dev/src/app.php`, `auth.php` | Storage and JSON, account and tokens |
 | `app/versions/dev/src/assets.php` | Which styles, scripts and pictures are delivered to whom |
 | `app/versions/dev/src/update.php` | Updates from the settings page: checks signatures, installs and tries out a new version |
-| `app/versions/dev/src/page.php`, `admin.php`, `docs.php` | HTML frame and texts, pages of the admin area, its page “API” |
+| `app/versions/dev/src/api.php` | What the APIs for lists and recipes share |
+| `app/versions/dev/src/page.php`, `recipe.php` | HTML frame and texts, how a recipe looks |
+| `app/versions/dev/src/admin.php`, `admin-recipes.php`, `docs.php` | Pages of the admin area, its pages for recipes, its page “API” |
 | `tools/package.sh` | Puts together what people upload |
 | `tools/ptl-keys`, `keys/` | Seals releases, and the published list of valid keys |
 | `website/` | Project website and design system |
@@ -63,7 +65,7 @@ The folder is always called `versions/dev` here. Only the package gives it the n
 several versions next to each other. `app/current.php` names the active one. The entry points and `app/start.php` have to work with every version, so avoid changing them.
 
 Stored files in `app/data` survive updates. If you add a field to them, the code has to cope with files without it. Set the
-default in `readList()`. The previous version must be able to read them too: people can go back to it, and it still runs
+default in `readList()` or `readRecipe()`. The previous version must be able to read them too: people can go back to it, and it still runs
 while the new one is being tried out. So never rename or remove a field that it needs.
 
 An update runs in the old version until the browser has opened the new one with the address `?trial=…`. Keep `passTrial()`,

@@ -11,9 +11,13 @@
 In Bring! you share a whole list with fixed people. Pass the List is for everything else: put a list together, send
 the link to anybody, and they add it to their own Bring! list. People without Bring! can simply read the page.
 
-Apps and scripts can create lists too, through a small API.
+It also keeps your recipes: with picture, servings and steps, as private or shared as you like.
+
+Apps and scripts can create lists and recipes too, through a small API.
 
 - Type or paste a list, edit it later and share the link
+- Collect recipes and find them again, share each one with a link that you turn on and off
+- Change the servings of a recipe, or turn several recipes into one shopping list
 - Runs on simple web hosting with PHP, with Apache or Nginx and without a database server
 - No Bring! account or password required
 - Every app gets its own API token, with or without an expiry date
@@ -71,7 +75,7 @@ Copy `config.sample.php` to `config.php` and set:
 
 ### Updating
 
-There are two ways: with a click on the settings page, or by FTP. Your lists, tokens and settings stay either way.
+There are two ways: with a click on the settings page, or by FTP. Your lists, recipes, tokens and settings stay either way.
 
 Pass the List never looks for updates on its own and never installs one without you. To hear about new versions, choose
 “Watch”, “Custom” and “Releases” on [GitHub](https://github.com/hollesse/pass-the-list). The [changelog](CHANGELOG.md)
@@ -103,7 +107,7 @@ This always works. Some updates need it, the settings page tells you then.
 3. Upload the content of the folder `versions` into the folder `versions` on your web hosting. The version you have been
    using stays next to it.
 4. Then upload everything else and overwrite the files that are already there. Folders have to be merged, not
-   replaced: `data` holds your account, your tokens and your lists.
+   replaced: `data` holds your account, your tokens, your lists and your recipes.
 5. Open the settings page and check that it shows the new version.
 
 The order matters: `current.php` switches to the new version, so that version has to be complete by then.
@@ -139,6 +143,24 @@ folders yourself, but never the one that `current.php` names.
 
 When you edit a list, its link stays the same, and you can extend it. Changes do not reach people who have already added the list to Bring!.
 
+## Recipes
+
+Recipes have their own page “Recipes” on the admin page. They stay until you delete them.
+
+1. Choose “New recipe” and enter name, servings and ingredients. A picture, the time and the steps are optional. Drag
+   a step by its handle to move it. Your browser makes the picture smaller and removes data such as the place where it
+   was taken.
+2. A new recipe is private. To share it, choose “Private” above it and then “With link”. Everybody with the link can
+   see it until you choose “Private” again. If you share it once more, the link is the same as before.
+3. With − and + you and your visitors change the servings, and the amounts follow. “Add to Bring!” uses the amounts on
+   the page.
+
+“Add to Bring!” works for private recipes too. Bring! then gets a link that works for 5 minutes. After that, the link
+back to the recipe that Bring! keeps no longer works. Bring! takes over name, picture and ingredients, but not the steps.
+
+“Create shopping list” puts the ingredients of several recipes into a new list and adds up equal ones. You can change
+everything before you save it.
+
 ## API
 
 Replace the address and `TOKEN` with your own. The example is for the command line of macOS and Linux.
@@ -172,7 +194,18 @@ The response contains two links:
 | `expiresInHours` | no | 1 to 720 (30 days), default 24 |
 | `language` | no | Language of the page and of plural units, `en` or `de`, default `en`. Best always send it |
 
-If an item appears more than once, equal units are added up, in singular and plural: 1 `can` and 1 `can` become
+Recipes have their own address `api/recipes.php`, with the same `title`, `items` and `language`. Instead of
+`expiresInHours` they have these fields, all optional:
+
+| Field | Meaning |
+| --- | --- |
+| `servings` | 1 to 100, default 4. Best always send it |
+| `minutes` | How long it takes |
+| `steps` | List of texts, up to 50 |
+| `image` | JPEG picture in Base64, at most 2 MiB |
+| `shared` | `false` keeps the recipe private, `url` and `bringUrl` are `null` then. Default `true` |
+
+In a list, if an item appears more than once, equal units are added up, in singular and plural: 1 `can` and 1 `can` become
 “2 cans”. Units are not converted: 1 `kg` and 500 `g` become “1 kg (+ 500 g)”.
 
 Limits, errors, listing and deleting are described in [openapi.yaml](openapi.yaml). The page “API” of the admin area
@@ -187,30 +220,30 @@ entries and error messages may change. To handle errors, use the status and `err
 
 - Passwords and tokens are only stored as hashes. After five failed attempts, signing in is blocked for up to
   15 minutes for that connection.
-- Every valid token can create, list and delete all lists. Only give one to apps that you trust.
+- Every valid token can create, list and delete all lists and recipes. Only give one to apps that you trust.
 - **Switch the admin page off** when you do not need it. Nobody can sign in then, and your apps keep working. To
   switch it on again, delete `data/admin-off.php` on your web hosting. The web offers no way back.
 - **Forgot your password?** Delete `data/account.php` on your web hosting and open the admin page. You can then create
-  a new account with a new code from `data/setup-code.php`. Your tokens and lists stay.
+  a new account with a new code from `data/setup-code.php`. Your tokens, lists and recipes stay.
 
 ## Where is the data stored?
 
-Each list and each token is one small file in the `data` folder on your web hosting. Requesting such a file directly shows
+Each list, recipe, picture and token is one small file in the `data` folder on your web hosting. Requesting such a file directly shows
 nothing. A list is no longer available once it has expired. Its file is deleted when someone opens
 the list or the admin page, or when the next list is created.
 
 Anyone who knows the address of a list can read it until it expires, so do not put private information
-into a list. When a list is imported, the Bring! server reads its page.
+into a list. When a list is imported, the Bring! server reads its page. The same goes for a recipe while you share it.
 
 ## Privacy
 
 If you run Pass the List, you are responsible for it. This is what it stores or logs:
 
-- cookies for signing in to the admin page and for its language, visitors of lists get none
+- cookies for signing in to the admin page and for its language, visitors of lists and recipes get none
 - after a failed sign-in, a hash of the IP address in `data/attempts-….php`, deleted at one of the next attempts, and
   the IP address in the error log of PHP
 - your user name, sign-in sessions, and the names of the tokens and when they were last used
-- the lists themselves, until they expire
+- the lists themselves, until they expire, and the recipes, until you delete them
 
 Your web server may also log every request, including the addresses of the lists. The pages load nothing from other
 servers.

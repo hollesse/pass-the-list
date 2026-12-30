@@ -7,9 +7,13 @@ In Bring! teilst du eine ganze Liste mit festen Leuten. Pass the List ist für a
 zusammen, schicke den Link an wen du willst, und die anderen übernehmen sie in ihre eigene Bring!-Liste. Wer kein
 Bring! hat, liest sie einfach auf der Seite.
 
-Auch Apps und Skripte können Listen anlegen, über eine kleine API.
+Auch deine Rezepte sind hier gut aufgehoben: mit Bild, Portionen und Schritten, privat oder geteilt, wie du magst.
+
+Apps und Skripte können ebenfalls Listen und Rezepte anlegen, über eine kleine API.
 
 - Liste tippen oder einfügen, später bearbeiten und den Link teilen
+- Rezepte sammeln und wiederfinden, jedes mit einem Link teilen, den du ein- und ausschaltest
+- Portionen eines Rezepts umrechnen oder aus mehreren Rezepten eine Einkaufsliste machen
 - Läuft auf einfachem Webspace mit PHP, mit Apache oder Nginx und ohne Datenbankserver
 - Kein Konto und kein Passwort von Bring! nötig
 - Jede App bekommt einen eigenen API-Token, mit oder ohne Ablaufdatum
@@ -69,7 +73,7 @@ Kopiere `config.sample.php` als `config.php` und trage ein:
 
 ### Aktualisieren
 
-Es gibt zwei Wege: mit einem Klick in den Einstellungen oder per FTP. Listen, Tokens und Einstellungen bleiben bei beiden.
+Es gibt zwei Wege: mit einem Klick in den Einstellungen oder per FTP. Listen, Rezepte, Tokens und Einstellungen bleiben bei beiden.
 
 Pass the List sucht nie von selbst nach Updates und installiert keins ohne dich. Willst du von neuen Versionen erfahren,
 wähle auf [GitHub](https://github.com/hollesse/pass-the-list) „Watch“, „Custom“ und „Releases“. Was neu ist, steht im
@@ -101,7 +105,7 @@ Das geht immer. Manche Updates brauchen diesen Weg, dann steht es in den Einstel
 3. Lade den Inhalt des Ordners `versions` in den Ordner `versions` auf deinem Webspace. Die bisherige Version bleibt
    daneben liegen.
 4. Lade danach alles andere hoch und überschreibe vorhandene Dateien. Ordner müssen zusammengeführt werden, nicht
-   ersetzt: In `data` liegen dein Konto, deine Tokens und deine Listen.
+   ersetzt: In `data` liegen dein Konto, deine Tokens, deine Listen und deine Rezepte.
 5. Öffne die Einstellungen und prüfe, ob dort die neue Version steht.
 
 Die Reihenfolge ist wichtig: `current.php` schaltet auf die neue Version um, sie muss dann schon vollständig da sein.
@@ -137,6 +141,24 @@ selbst löschen, nur nie den, der in `current.php` steht.
 
 Beim Bearbeiten bleibt der Link gleich, und du kannst die Liste verlängern. Wer die Liste schon in Bring! übernommen hat, bekommt Änderungen nicht mit.
 
+## Rezepte
+
+Rezepte haben in der Verwaltung einen eigenen Bereich „Rezepte“. Sie bleiben, bis du sie löschst.
+
+1. Wähle „Neues Rezept“ und gib Name, Portionen und Zutaten ein. Bild, Zeit und Schritte sind freiwillig. Einen Schritt
+   verschiebst du, indem du ihn am Griff ziehst. Dein Browser verkleinert das Bild und entfernt Angaben wie den
+   Aufnahmeort.
+2. Ein neues Rezept ist privat. Zum Teilen tippst du oben auf „Privat“ und wählst „Mit Link“. Alle mit dem Link können
+   es sehen, bis du wieder „Privat“ wählst. Teilst du es noch einmal, ist es derselbe Link wie vorher.
+3. Mit − und + änderst du die Portionen, deine Besucher auch, und die Mengen passen sich an. „Zu Bring! hinzufügen“
+   nimmt die Mengen, die auf der Seite stehen.
+
+„Zu Bring! hinzufügen“ geht auch bei privaten Rezepten. Bring! bekommt dann einen Link, der 5 Minuten gilt. Danach führt
+der Link zum Rezept, den Bring! sich merkt, ins Leere. Bring! übernimmt Name, Bild und Zutaten, aber nicht die Schritte.
+
+„Einkaufsliste erstellen“ übernimmt die Zutaten mehrerer Rezepte in eine neue Liste und zählt gleiche zusammen. Vor dem
+Speichern kannst du alles ändern.
+
 ## API
 
 Setze deine Adresse und deinen Token ein. Das Beispiel ist für die Kommandozeile von macOS und Linux.
@@ -171,7 +193,18 @@ Die Antwort enthält zwei Links:
 | `expiresInHours` | nein | 1 bis 720 (30 Tage), Standard 24 |
 | `language` | nein | Sprache der Seite und der Mehrzahl von Einheiten, `de` oder `en`, Standard `en`. Am besten immer angeben |
 
-Kommt ein Artikel mehrfach vor, werden gleiche Einheiten addiert, auch bei Einzahl und Mehrzahl: 1 `Dose` und
+Rezepte haben eine eigene Adresse `api/recipes.php`, mit denselben Feldern `title`, `items` und `language`. Statt
+`expiresInHours` gibt es diese Felder, alle freiwillig:
+
+| Feld | Bedeutung |
+| --- | --- |
+| `servings` | Portionen, 1 bis 100, Standard 4. Am besten immer angeben |
+| `minutes` | Wie lange es dauert |
+| `steps` | Liste von Texten, höchstens 50 |
+| `image` | JPEG-Bild in Base64, höchstens 2 MiB |
+| `shared` | `false` hält das Rezept privat, `url` und `bringUrl` sind dann `null`. Standard `true` |
+
+Kommt ein Artikel in einer Liste mehrfach vor, werden gleiche Einheiten addiert, auch bei Einzahl und Mehrzahl: 1 `Dose` und
 1 `Dose` werden zu „2 Dosen“. Umgerechnet wird nicht: 1 `kg` und 500 `g` werden zu „1 kg (+ 500 g)“.
 
 Grenzen, Fehler, Auflisten und Löschen beschreibt [openapi.yaml](openapi.yaml) (auf Englisch). Die Seite „API“ in der
@@ -187,30 +220,30 @@ deshalb den Status und `errors[].pointer` aus.
 
 - Passwörter und Tokens werden nur als Hash gespeichert. Nach fünf Fehlversuchen ist die Anmeldung für diesen
   Anschluss bis zu 15 Minuten gesperrt.
-- Jeder gültige Token darf alle Listen anlegen, auflisten und löschen. Gib ihn nur Apps, denen du vertraust.
+- Jeder gültige Token darf alle Listen und Rezepte anlegen, auflisten und löschen. Gib ihn nur Apps, denen du vertraust.
 - **Verwaltung abschalten**, wenn du sie nicht brauchst: Dann kann sich niemand anmelden, und deine Apps funktionieren
   weiter. Zum Einschalten löschst du auf dem Webspace `data/admin-off.php`. Über das Web geht das nicht.
 - **Passwort vergessen?** Lösche auf dem Webspace `data/account.php` und öffne die Verwaltung. Dann kannst du mit
-  einem neuen Code aus `data/setup-code.php` ein neues Konto anlegen. Tokens und Listen bleiben erhalten.
+  einem neuen Code aus `data/setup-code.php` ein neues Konto anlegen. Tokens, Listen und Rezepte bleiben erhalten.
 
 ## Wo liegen die Daten?
 
-Jede Liste und jeder Token ist eine kleine Datei im Ordner `data` auf deinem Webspace. Ein direkter Aufruf der Datei zeigt
+Jede Liste, jedes Rezept, jedes Bild und jeder Token ist eine kleine Datei im Ordner `data` auf deinem Webspace. Ein direkter Aufruf der Datei zeigt
 nichts. Nach dem Ablauf ist eine Liste nicht mehr abrufbar. Ihre Datei wird gelöscht, sobald jemand die
 Liste oder die Verwaltung öffnet oder die nächste Liste angelegt wird.
 
 Wer die Adresse einer Liste kennt, kann sie bis zum Ablauf lesen. Schreibe deshalb nichts Privates hinein.
-Beim Import liest der Server von Bring! die Seite der Liste.
+Beim Import liest der Server von Bring! die Seite der Liste. Dasselbe gilt für ein Rezept, solange du es teilst.
 
 ## Datenschutz
 
 Betreibst du Pass the List, bist du dafür verantwortlich. Das wird gespeichert oder protokolliert:
 
-- Cookies für die Anmeldung und die Sprache der Verwaltung, Besucher von Listen bekommen keins
+- Cookies für die Anmeldung und die Sprache der Verwaltung, Besucher von Listen und Rezepten bekommen keins
 - nach einem Fehlversuch bei der Anmeldung ein Hash der IP-Adresse in `data/attempts-….php`, gelöscht bei einem der
   nächsten Versuche, und die IP-Adresse im Fehlerprotokoll von PHP
 - dein Benutzername, Anmeldesitzungen sowie die Namen der Tokens und wann sie zuletzt benutzt wurden
-- die Listen selbst, bis sie ablaufen
+- die Listen selbst, bis sie ablaufen, und die Rezepte, bis du sie löschst
 
 Dein Webserver protokolliert möglicherweise zusätzlich jeden Aufruf, auch die Adressen der Listen. Die Seiten laden
 nichts von anderen Servern.

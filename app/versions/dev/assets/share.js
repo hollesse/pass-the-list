@@ -1,4 +1,4 @@
-// Shares a link with the menu of the phone, elsewhere it copies it. Also copies a new token.
+// Shares a link with the menu of the phone, elsewhere it copies it. Also copies a new token and changes the servings.
 const copy = async (text, button, label = button) => {
   try {
     await navigator.clipboard.writeText(text);
@@ -17,4 +17,10 @@ document.querySelectorAll('[data-share]').forEach((button) => {
 });
 document.querySelectorAll('[data-copy]').forEach((button) => button.addEventListener('click', () => {
   copy(document.getElementById(button.dataset.copy).textContent, button);
+}));
+// Other servings replace the page, so "back" still leads to where you came from.
+document.querySelectorAll('[data-replace]').forEach((link) => link.addEventListener('click', (event) => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  location.replace(link.href);
 }));

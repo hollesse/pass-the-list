@@ -53,6 +53,10 @@ final class FilesTest extends ServerTestCase
             $list = $this->call('POST', '/api/lists.php', ['title' => 'x', 'items' => [['name' => 'x']]], "Bearer $token");
             $path .= "?id={$list['json']['id']}";
         }
+        if ($file === 'app/recipes/index.php') {
+            $recipe = $this->call('POST', '/api/recipes.php', ['title' => 'x', 'items' => [['name' => 'x']]], "Bearer $token");
+            $path .= "?id={$recipe['json']['id']}";
+        }
         $cookie = $this->signUp();
 
         $anybody = $this->call('GET', $path);

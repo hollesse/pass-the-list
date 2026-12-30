@@ -65,6 +65,9 @@ auth="Authorization: Bearer $token"
 
 created=$(create -H "$auth" "$base/api/lists.php")
 url=$(sed -n 's/.*"url":"\([^"]*\)".*/\1/p' <<< "$created")
+recipe=$(create -H "$auth" "$base/api/recipes.php" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p')
+[ -n "$recipe" ] || fail 'create a recipe'
+equal 'recipe is public' 200 "$(status "$recipe")"
 [ -n "$url" ] || fail "create a list: $created"
 equal 'list is public' 200 "$(status "$url")"
 equal 'page contains the ingredient' 1 "$(curl -s "$url" | grep -cF '"recipeIngredient":["1 l Milk"]')"
@@ -83,6 +86,7 @@ while read -r access file; do
   path=${path/versions\/dev/$version}
   [ -f "$dir/pass-the-list/$path" ] || fail "$file is missing"
   [ "$file" != app/lists/index.php ] || path="lists/index.php?id=${url##*=}"
+  [ "$file" != app/recipes/index.php ] || path="recipes/index.php?id=${recipe##*=}"
   [ "$file" != app/assets/index.php ] || path='assets/index.php?file=ds.css'
   case "$file" in
     app/versions/*)

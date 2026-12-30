@@ -13,7 +13,7 @@ final class VersionTest extends ServerTestCase
         $other = self::$dir . '/versions/1.2.3-beta.1';
         if (!is_dir($other)) {
             mkdir($other);
-            foreach (['admin', 'api', 'list', 'asset'] as $page) {
+            foreach (['admin', 'api', 'list', 'recipes', 'recipe', 'asset'] as $page) {
                 file_put_contents("$other/$page.php", "<?php echo '$page of the other version';");
             }
         }
@@ -83,7 +83,7 @@ final class VersionTest extends ServerTestCase
         $list = $this->call('POST', '/api/lists.php', ['title' => 'x', 'items' => [['name' => 'x']]], "Bearer $token");
         preg_match("/const VERSION = '(.+)'/", file_get_contents(self::$dir . '/versions/dev/src/app.php'), $match);
 
-        foreach (['/', '/admin/', '/api/lists.php', '/lists/', "/lists/?id={$list['json']['id']}", '/assets/?file=ds.css', '/current.php', '/start.php'] as $path) {
+        foreach (['/', '/admin/', '/api/lists.php', '/api/recipes.php', '/recipes/', '/lists/', "/lists/?id={$list['json']['id']}", '/assets/?file=ds.css', '/current.php', '/start.php'] as $path) {
             $answer = $this->call('GET', $path);
             $text = implode("\n", $answer['headers']) . $answer['body'];
             self::assertStringNotContainsString($match[1], $text, $path);
@@ -103,7 +103,7 @@ final class VersionTest extends ServerTestCase
 
     public static function entryPoints(): array
     {
-        return [['/admin/', 'admin'], ['/api/lists.php', 'api'], ['/lists/', 'list'], ['/assets/?file=ds.css', 'asset']];
+        return [['/admin/', 'admin'], ['/api/lists.php', 'api'], ['/api/recipes.php', 'recipes'], ['/recipes/', 'recipe'], ['/lists/', 'list'], ['/assets/?file=ds.css', 'asset']];
     }
 
     public static function wrongVersions(): array
@@ -113,6 +113,6 @@ final class VersionTest extends ServerTestCase
 
     public static function innerFiles(): array
     {
-        return [['admin.php'], ['api.php'], ['list.php'], ['asset.php'], ['src/app.php']];
+        return [['admin.php'], ['api.php'], ['list.php'], ['recipe.php'], ['recipes.php'], ['asset.php'], ['src/app.php']];
     }
 }

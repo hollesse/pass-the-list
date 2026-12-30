@@ -7,7 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class UpdateTest extends ServerTestCase
 {
     private const PASSWORD = 'a-long-password';
-    private const PAGES = ['/admin/?page=settings&', '/admin/?', '/lists/?', '/api/lists.php?', '/assets/?file=ds.css&'];
+    private const PAGES = ['/admin/?page=settings&', '/admin/?', '/lists/?', '/api/lists.php?', '/recipes/?', '/api/recipes.php?', '/assets/?file=ds.css&'];
 
     private static OpenSSLAsymmetricKey $reserve;
     private static OpenSSLAsymmetricKey $seal;
@@ -597,7 +597,7 @@ final class UpdateTest extends ServerTestCase
             $text .= 'file ' . hash('sha384', $content) . " $path\n";
         }
         $zip->close();
-        foreach (['start.php', 'admin/index.php', 'api/lists.php', 'assets/index.php', 'lists/index.php'] as $path) {
+        foreach (['start.php', 'admin/index.php', 'api/lists.php', 'api/recipes.php', 'assets/index.php', 'lists/index.php', 'recipes/index.php'] as $path) {
             $text .= 'entry ' . hash_file('sha384', dirname(__DIR__, 2) . "/app/$path") . " $path\n";
         }
         $text = strtr($text, $change);

@@ -134,6 +134,102 @@ function listFile(string $id): string
     return dataFile('list-' . hash('sha256', $id));
 }
 
+// --- Recipes ---
+
+/** How long the address of a private recipe works after somebody has chosen "Add to Bring!". */
+const PASS_SECONDS = 300;
+
+/** Stores a new recipe and returns it. It stays until somebody deletes it. Null if the folder is not writable. */
+function createRecipe(array $recipe): ?array
+{
+    $recipe = ['id' => bin2hex(random_bytes(16)), 'created' => time()] + $recipe;
+    return saveRecipe($recipe) ? $recipe : null;
+}
+
+function saveRecipe(array $recipe): bool
+{
+    return writeEntry(recipeFile($recipe['id']), $recipe);
+}
+
+function loadRecipe(mixed $id): ?array
+{
+    return isListId($id) ? readRecipe(recipeFile($id)) : null;
+}
+
+function deleteRecipe(mixed $id): bool
+{
+    $recipe = loadRecipe($id);
+    if (!$recipe || !@unlink(recipeFile($id))) {
+        return false;
+    }
+    deleteImage($recipe['image']);
+    return true;
+}
+
+/** All recipes, newest first. */
+function allRecipes(): array
+{
+    $recipes = array_values(array_filter(array_map(readRecipe(...), glob(dataFile('recipe-*')) ?: [])));
+    usort($recipes, fn ($a, $b) => $b['created'] <=> $a['created']);
+    return $recipes;
+}
+
+function recipeFile(string $id): string
+{
+    return dataFile('recipe-' . hash('sha256', $id));
+}
+
+/** Fields that older versions did not store get their default here. */
+function readRecipe(string $file): ?array
+{
+    $recipe = readEntry($file);
+    return isset($recipe['id'], $recipe['servings']) ? $recipe + ['minutes' => null, 'steps' => [], 'image' => null, 'shared' => false] : null;
+}
+
+/** Stores a picture that cleanJpeg() has returned. The result belongs into the field "image" of a recipe. */
+function createImage(string $jpeg): ?string
+{
+    $name = bin2hex(random_bytes(16));
+    return createEntry(dataFile("image-$name"), ['jpeg' => base64_encode($jpeg)]) ? $name : null;
+}
+
+function deleteImage(?string $name): void
+{
+    $name !== null && @unlink(dataFile("image-$name"));
+}
+
+function sendImage(?string $name): never
+{
+    $jpeg = $name === null ? null : readEntry(dataFile("image-$name"))['jpeg'] ?? null;
+    if ($jpeg === null) {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: image/jpeg');
+    header('Cache-Control: private, max-age=3600');
+    echo base64_decode($jpeg);
+    exit;
+}
+
+/** Opens a private recipe for a short time, so that the Bring! server can read it. */
+function createPass(array $recipe): ?string
+{
+    cleanUp();
+    $pass = bin2hex(random_bytes(16));
+    return createEntry(passFile($pass), ['recipe' => $recipe['id'], 'expires' => time() + PASS_SECONDS]) ? $pass : null;
+}
+
+function isPassFor(mixed $pass, array $recipe): bool
+{
+    $entry = isListId($pass) ? readEntry(passFile($pass)) : null;
+    return $entry !== null && $entry['recipe'] === $recipe['id'] && $entry['expires'] > time();
+}
+
+function passFile(string $pass): string
+{
+    return dataFile('pass-' . hash('sha256', $pass));
+}
+
 /**
  * Reads a stored list. An expired one is deleted on this occasion, so no cron job is needed. Fields that older versions
  * did not store get their default here.

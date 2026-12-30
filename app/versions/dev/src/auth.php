@@ -162,7 +162,7 @@ function attemptsFile(): string
 /** Deletes sessions, counters and remains of interrupted requests. */
 function cleanUp(): void
 {
-    foreach (['session-*' => SESSION_IDLE, 'attempts-*' => ATTEMPTS_WINDOW, 'tmp-*' => 60] as $files => $seconds) {
+    foreach (['session-*' => SESSION_IDLE, 'attempts-*' => ATTEMPTS_WINDOW, 'tmp-*' => 60, 'pass-*' => PASS_SECONDS] as $files => $seconds) {
         foreach (glob(dataFile($files)) ?: [] as $file) {
             if (@filemtime($file) + $seconds <= time()) {
                 @unlink($file);

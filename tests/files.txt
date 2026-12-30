@@ -17,6 +17,7 @@
 none    app/.htaccess
 login   app/admin/index.php
 token   app/api/lists.php
+token   app/api/recipes.php
 public  app/assets/index.php
 none    app/config.sample.php
 none    app/current.php
@@ -24,6 +25,7 @@ none    app/data/.htaccess
 none    app/data/index.html
 public  app/index.php
 public  app/lists/index.php
+public  app/recipes/index.php
 none    app/start.php
 none    app/versions/.htaccess
 none    app/versions/dev/admin.php
@@ -39,7 +41,11 @@ public  app/versions/dev/assets/logo.svg
 public  app/versions/dev/assets/share.js
 public  app/versions/dev/assets/share.png
 none    app/versions/dev/list.php
+none    app/versions/dev/recipe.php
+none    app/versions/dev/recipes.php
+none    app/versions/dev/src/admin-recipes.php
 none    app/versions/dev/src/admin.php
+none    app/versions/dev/src/api.php
 none    app/versions/dev/src/app.php
 none    app/versions/dev/src/assets.php
 none    app/versions/dev/src/auth.php
@@ -47,6 +53,7 @@ none    app/versions/dev/src/docs.php
 none    app/versions/dev/src/functions.php
 none    app/versions/dev/src/openapi.php
 none    app/versions/dev/src/page.php
+none    app/versions/dev/src/recipe.php
 none    app/versions/dev/src/reserve.pub
 none    app/versions/dev/src/update.php
 
@@ -78,6 +85,7 @@ repo    tests/Integration/AdminTest.php
 repo    tests/Integration/ApiTest.php
 repo    tests/Integration/DocumentationTest.php
 repo    tests/Integration/FilesTest.php
+repo    tests/Integration/RecipesTest.php
 repo    tests/Integration/ServerTestCase.php
 repo    tests/Integration/UpdateTest.php
 repo    tests/Integration/VersionTest.php
@@ -86,6 +94,7 @@ repo    tests/Unit/AuthorizationTest.php
 repo    tests/Unit/ListsTest.php
 repo    tests/Unit/PageTest.php
 repo    tests/Unit/RecipeTest.php
+repo    tests/Unit/ServingsTest.php
 repo    tests/Unit/UpdateTextsTest.php
 repo    tests/bootstrap.php
 repo    tests/editor.test.mjs
