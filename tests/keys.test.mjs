@@ -51,7 +51,7 @@ const version = (number, text) => {
   push(text);
 };
 const seal = async (device, password = SEAL) => found((await run(device, [
-  ['Your choice', '1'], ...(existsSync(join(dir, device, 'sealed')) ? [['Show all changes', 'no']] : []), ['shall', 'yes'], ['Password of the seal key', password],
+  ['Your choice', '1'], ...(existsSync(join(dir, device, 'sealed')) || git('tag') ? [['Show all changes', 'no']] : []), ['shall', 'yes'], ['Password of the seal key', password],
 ])).output, 'ptl-seal');
 const release = (line) => {
   const answer = workflow('check-seal', line, join(dir, 'sealed'));
@@ -224,6 +224,39 @@ test('refuses changed releases', async () => {
   release(line); // the sealed commit itself is still fine, although main has moved on
 });
 
+test('does not seal a foreign reserve key', async () => {
+  const file = join(repo, 'app/versions/dev/src/reserve.pub');
+  const own = readFileSync(file, 'utf8');
+  version('1.1.1', 'Harmless');
+  writeFileSync(file, `${generateKeyPairSync('ec', { namedCurve: 'P-384' }).publicKey.export({ type: 'spki', format: 'der' }).toString('base64')}\n`);
+  push('Key list 1');
+  refused(await run('mac', [['Your choice', '1']]), /src\/reserve\.pub\) is not yours/);
+  writeFileSync(file, own);
+  push('Restored');
+});
+
+test('shows the changes even if the history was rewritten', async () => {
+  const head = git('rev-parse', 'main');
+  git('checkout', '-q', '--orphan', 'rewritten');
+  writeFileSync(join(repo, 'app/versions/dev/src/auth.php'), '<?php // hidden change');
+  git('add', '-A');
+  git('commit', '-qm', 'Harmless');
+  git('push', '-qf', 'origin', 'rewritten:main');
+  const { output } = await run('mac', [['Your choice', '1'], ['Show all changes', 'yes'], ['shall', 'no']]);
+  assert.match(output, /no longer part of the history/);
+  assert.match(output, /\+<\?php \/\/ hidden change/);
+  git('checkout', '-qf', 'main');
+  assert.equal(git('rev-parse', 'HEAD'), head);
+  git('push', '-qf', 'origin', 'main');
+});
+
+test('seals with a long changelog', async () => {
+  const file = join(repo, 'CHANGELOG.md');
+  writeFileSync(file, readFileSync(file, 'utf8') + '- another line of an older version\n'.repeat(10000));
+  push('Long changelog');
+  assert.equal(workflow('check-seal', await seal('mac'), join(dir, 'sealed')).status, 0);
+});
+
 test('brings the seal key to another device', async () => {
   const line = found((await run('mac', [['Your choice', '3']])).output, 'ptl-device');
   refused(await run('linux', [['Your choice', '2'], ['Paste the line', line], ['Password of', RESERVE]]), /Wrong password/);
@@ -246,6 +279,7 @@ test('revokes the seal key and keeps the newest genuine version', async () => {
   assert.match(output, /NOT sealed on this device/);
   assert.match(await check('mac'), /Key list 2 is not published yet/);
   refused(await run('mac', [['Your choice', '1']]), /not the published one/);
+  for (const choice of ['5', '6']) refused(await run('mac', [['Your choice', choice]]), /Publish the newest key list first/);
   publishList(found(output, 'ptl-list'));
 
   refused(workflow('check-seal', stolen, join(dir, 'sealed')), /not valid any more/);
@@ -265,6 +299,7 @@ test('replaces the reserve key', async () => {
     ['Paste', () => key], ['Password of', password], ['Create key list 3', 'yes'],
   ]);
   assert.match(await check('mac'), /Key list 3 is not published yet/);
+  for (const steps of [[['Your choice', '6']], [['Your choice', '7'], ['Done?', 'yes']]]) refused(await run('mac', steps), /Publish the newest key list first/);
   publishList(found(output, 'ptl-list'));
   assert.match(await check('mac'), /Key list 3: genuine\n.*: valid\nv1\.3\.0: genuine\nv1\.2\.0: genuine, on the key list/);
   assert.equal(git('ls-files', 'keys/handover.txt'), 'keys/handover.txt');

@@ -52,10 +52,10 @@ function findUpdate(): ?array
     }
     $folder = $version === null ? 'latest/download/' : "download/v$version/";
     $text = download(RELEASES_URL . $folder . 'update.txt');
-    if ($text === null && $version === null) {
-        return null; // there are only previews
+    if ($text === null) {
+        return null; // there are only previews, or a tag without a release
     }
-    $update = readUpdate((string) $text);
+    $update = readUpdate($text);
     if (!$update || ($version !== null && $update['version'] !== $version)) {
         throw new UpdateProblem('updateFalse');
     }
@@ -131,7 +131,7 @@ function finishUpdate(bool $works): string
     $lock = lockUpdate();
     [, $expires, $version] = trial() ?? throw new UpdateProblem('updateBroken');
     $passed = readEntry(dataFile('trial-passed'))['version'] ?? null;
-    if (!$works || $passed !== $version || $expires <= time()) {
+    if (!$works || $passed !== $version || $expires <= time() || compareVersions($version, VERSION) <= 0) {
         removeRemains();
         throw new UpdateProblem('updateBroken');
     }

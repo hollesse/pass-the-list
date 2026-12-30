@@ -70,4 +70,5 @@ jobs:
           printf '\nInstalling and updating: see the [readme](https://github.com/hollesse/pass-the-list/blob/%s/README.md#installation).\n' "$TAG" >> notes.md
           case "$VERSION" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
           gh release create "$TAG" --verify-tag "$kind" --title "$VERSION" --notes-file notes.md \
-            "pass-the-list-$TAG.zip" sealed/update.txt sealed/update.sig
+            "pass-the-list-$TAG.zip" sealed/update.txt sealed/update.sig ||
+            { git push origin ":refs/tags/$TAG"; exit 1; } # so that the job can run again

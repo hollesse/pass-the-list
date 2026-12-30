@@ -160,6 +160,10 @@ version_of() { # commit
   matches "$version" "$VERSION_PATTERN" && printf '%s' "$version"
 }
 
+has_notes() { # commit, version; reads to the end, otherwise git fails with a long changelog
+  git show "$1:CHANGELOG.md" | awk -v heading="## $2 (" 'index($0, heading) == 1 { found = 1 } END { exit !found }'
+}
+
 # The key list: a number that only grows, the valid seal key, revoked keys, and versions that are genuine although they
 # were sealed with a revoked key.
 is_list() { # file
@@ -232,6 +236,14 @@ current_list() {
     die 'The published key list has the same number as the one on this device, but different content. Did you create one on two devices? Then take the keys over from the device whose list was published.' \
       'Die veröffentlichte Schlüsselliste hat dieselbe Nummer wie die auf diesem Gerät, aber anderen Inhalt. Hast du auf zwei Geräten eine angelegt? Dann übernimm die Schlüssel von dem Gerät, dessen Liste veröffentlicht ist.'
   fi
+}
+
+# A list can carry only one replacement of the reserve key. A second list before the first one is published would lose it.
+only_published_list() {
+  current_list
+  [ "$PUBLISHED" = "$(own_number)" ] || die \
+    'Publish the newest key list first. "Check everything" shows its line.' \
+    'Veröffentliche zuerst die neueste Schlüsselliste. „Alles prüfen“ zeigt ihre Zeile.'
 }
 
 store() { # name; replaces the file in one step
@@ -399,6 +411,18 @@ import_device() {
   say 'Done. This device can seal versions now.' 'Fertig. Dieses Gerät kann jetzt Versionen versiegeln.'
 }
 
+last_genuine() { # prints the commit of the newest version with a valid seal
+  local tag
+  for tag in $(git tag -l 'v*' --sort=-creatordate); do
+    seal_of_tag "$tag" || continue
+    if is_signed "$(value key "$TMP/list")" "$SEAL_SIGNATURE" "$TMP/tag-update" ||
+      grep -qxF "genuine ${tag#v} $(checksum < "$TMP/tag-update")" "$TMP/list"; then
+      echo "$SEAL_COMMIT"
+      return
+    fi
+  done
+}
+
 seal() {
   title 'Seal a version' 'Version versiegeln'
   local commit version last=''
@@ -412,25 +436,34 @@ seal() {
   if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
     die "Version $version already exists. Set a new version first, see CONTRIBUTING.md." "Version $version gibt es schon. Setze zuerst eine neue Version, siehe CONTRIBUTING.md."
   fi
-  git show "$commit:CHANGELOG.md" | grep -qF "## $version (" || die "CHANGELOG.md has no heading for $version." "In CHANGELOG.md fehlt die Überschrift für $version."
+  has_notes "$commit" "$version" || die "CHANGELOG.md has no heading for $version." "In CHANGELOG.md fehlt die Überschrift für $version."
+  # With another key in here, somebody else could seal versions for everybody who installs this one.
+  [ "$(git show "$commit:app/versions/dev/src/reserve.pub" 2>/dev/null)" = "$(cat "$HOME_DIR/reserve.pub")" ] || die \
+    'The reserve key in the program (src/reserve.pub) is not yours. If you have just replaced it, publish the key list first. Otherwise somebody has changed the repository: secure your GitHub account.' \
+    'Der Reserveschlüssel im Programm (src/reserve.pub) ist nicht deiner. Hast du ihn gerade ausgetauscht, veröffentliche zuerst die Schlüsselliste. Sonst hat jemand das Repo verändert: Sichere dein GitHub-Konto.'
   update_file "$commit" > "$TMP/update.txt" || die 'The files of this version cannot be sealed.' 'Die Dateien dieser Version lassen sich nicht versiegeln.'
 
   say "Version: $version" "Version: $version"
   git log -1 --format='Commit:  %h, %cd%n         %s' --date=short "$commit" | plain
   # The last commit sealed here, because tags can be changed by whoever controls the repository.
   [ -f "$HOME_DIR/sealed" ] && last=$(tail -n 1 "$HOME_DIR/sealed" | cut -d' ' -f2)
-  if [ -n "$last" ] && git merge-base --is-ancestor "$last" "$commit" 2>/dev/null; then
+  if [ -n "$last" ] && ! git merge-base --is-ancestor "$last" "$commit" 2>/dev/null; then
     echo
-    say 'Changes since the last version sealed on this device:' 'Änderungen seit der letzten auf diesem Gerät versiegelten Version:'
+    say 'WARNING: The last commit sealed on this device is no longer part of the history. Somebody has rewritten it.' \
+      'ACHTUNG: Der zuletzt auf diesem Gerät versiegelte Commit gehört nicht mehr zum Verlauf. Jemand hat ihn umgeschrieben.'
+    git cat-file -e "$last^{commit}" 2>/dev/null || last=''
+  fi
+  [ -n "$last" ] || last=$(last_genuine)
+  echo
+  if [ -n "$last" ]; then
+    say 'Changes since the last sealed version:' 'Änderungen seit der letzten versiegelten Version:'
     git --no-pager log --format='  %h %cd %an: %s' --date=short "$last..$commit" | plain
     echo
     git --no-pager diff --stat "$last" "$commit" -- app | plain
     ask 'Show all changes of the program? [yes/no]' 'Alle Änderungen am Programm zeigen? [ja/nein]'
     case "$REPLY" in yes | ja) git --no-pager diff "$last" "$commit" -- app | plain ;; esac
   else
-    [ -z "$last" ] || say 'WARNING: The last sealed commit is no longer part of the history.' 'ACHTUNG: Der zuletzt versiegelte Commit gehört nicht mehr zum Verlauf.'
-    echo
-    say 'Nothing has been sealed on this device yet. The newest commits:' 'Auf diesem Gerät wurde noch nichts versiegelt. Die neuesten Commits:'
+    say 'There is no sealed version to compare with. The newest commits:' 'Es gibt keine versiegelte Version zum Vergleichen. Die neuesten Commits:'
     git --no-pager log -10 --format='  %h %cd %an: %s' --date=short "$commit" | plain
   fi
   confirm "Do you know all these changes, and shall $version be sealed?" "Kennst du alle diese Änderungen, und soll $version versiegelt werden?" ||
@@ -480,7 +513,7 @@ replace_seal_key() { # "emergency" or nothing
   else
     title 'Replace the seal key' 'Siegelschlüssel austauschen'
   fi
-  current_list
+  only_published_list
   local old number
   old=$(value key "$HOME_DIR/keys.txt")
   number=$(($(own_number) + 1))
@@ -512,7 +545,7 @@ replace_seal_key() { # "emergency" or nothing
 
 replace_reserve_key() {
   title 'Replace the reserve key' 'Reserveschlüssel austauschen'
-  current_list
+  only_published_list
   local handover old old_password number
   say 'First the old one.' 'Zuerst der alte.'
   read_reserve_key "$(cat "$HOME_DIR/reserve.pub")"
@@ -667,7 +700,7 @@ check_seal() { # line, folder; writes update.txt, update.sig and the line there,
   mkdir -p "$2"
   update_file "$commit" > "$2/update.txt" || fail 'The files of this version cannot be sealed.'
   [ "$(value version "$2/update.txt")" = "$version" ] || fail 'The commit contains a different version.'
-  git show "$commit:CHANGELOG.md" | grep -qF "## $version (" || fail 'The changelog has no heading for this version.'
+  has_notes "$commit" "$version" || fail 'The changelog has no heading for this version.'
   is_signed "$(value key keys/keys.txt)" "$signature" "$2/update.txt" || fail 'The seal is wrong, or it was made with a key that is not valid any more.'
   echo "$signature" > "$2/update.sig"
   echo "$line" > "$2/seal"

@@ -282,6 +282,30 @@ final class UpdateTest extends ServerTestCase
         $this->assertNothingChanged();
     }
 
+    public function testDoesNotReplaceANewerVersionUploadedDuringTheTrial(): void
+    {
+        $this->publish('1.1.0');
+        $secret = $this->install('1.1.0');
+        foreach (self::PAGES as $page) {
+            $this->call('GET', "{$page}trial=$secret", headers: ["Cookie: $this->cookie"]);
+        }
+        $this->runVersion('1.2.0');
+
+        $this->step('finish-update', ['works' => 'yes']);
+
+        self::assertSame('1.2.0', $this->active());
+        self::assertSame([], $this->remains());
+    }
+
+    public function testIgnoresATagWithoutARelease(): void
+    {
+        $this->runVersion('1.0.0-alpha.1');
+        $this->publish('1.0.0-alpha.2');
+        unlink(self::$hub . '/releases/download/v1.0.0-alpha.2/update.txt');
+
+        self::assertStringContainsString('You have the newest version.', $this->step('search-update')['body']);
+    }
+
     public function testTheTrialNeedsItsSecretAndEnds(): void
     {
         $this->publish('1.1.0');
