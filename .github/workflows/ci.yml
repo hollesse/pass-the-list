@@ -71,6 +71,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
-      - run: shellcheck tools/* tests/servers.sh
+      - run: shellcheck tools/*.sh tools/*ptl-keys tests/servers.sh
         if: matrix.os == 'ubuntu-latest'
       - run: node --test tests/keys.test.mjs
