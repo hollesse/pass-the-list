@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 // Frame and texts for the pages that people see.
 
+require __DIR__ . '/assets.php';
+
 // Pages explain an error in HTML instead of JSON.
 set_exception_handler(function (Throwable $e): void {
     logError($e);
@@ -176,7 +178,7 @@ function sendPage(int $status, string $title, string $root, string $body, string
     $connect = $sendsRequests ? " connect-src 'self';" : '';
     header("Content-Security-Policy: default-src 'none';$connect script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     $language = language();
-    $assets = assets($root);
+    [$icon, $style] = [asset($root, 'logo.svg'), asset($root, 'ds.css')];
     $title = h($title);
     echo <<<HTML
     <!DOCTYPE html>
@@ -185,8 +187,8 @@ function sendPage(int $status, string $title, string $root, string $body, string
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>$title</title>
-    <link rel="icon" href="$assets/logo.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="$assets/ds.css">
+    <link rel="icon" href="$icon" type="image/svg+xml">
+    <link rel="stylesheet" href="$style">
     $head</head>
     <body>
     $body
@@ -202,13 +204,13 @@ function sendMessage(int $status, string $title, string $text, string $root): ne
     $title = h($title);
     $text = h($text);
     $brand = brand($root);
-    $assets = assets($root);
+    $bag = asset($root, 'bag.svg');
     sendPage($status, $title, $root, <<<HTML
     <main class="band sun fill">
       <div class="nav">$brand</div>
       <div class="split">
         <div class="stack"><h1>$title</h1><p class="lead">$text</p></div>
-        <img class="art" src="$assets/bag.svg" width="540" height="500" alt="">
+        <img class="art" src="$bag" width="540" height="500" alt="">
       </div>
     </main>
     HTML);
@@ -229,15 +231,9 @@ function projectUrl(): string
     return PROJECT_URL . (language() === 'de' ? 'de/' : '');
 }
 
-/** The folder with styles, scripts and pictures. It contains the version, so browsers load them again after an update. */
-function assets(string $root): string
-{
-    return $root . 'versions/' . basename(dirname(__DIR__)) . '/assets';
-}
-
 function brand(string $root): string
 {
     $url = projectUrl();
-    $assets = assets($root);
-    return "<a class=\"brand\" href=\"$url\"><img src=\"$assets/logo.svg\" alt=\"\" width=\"40\" height=\"40\">Pass the List</a>";
+    $logo = asset($root, 'logo.svg');
+    return "<a class=\"brand\" href=\"$url\"><img src=\"$logo\" alt=\"\" width=\"40\" height=\"40\">Pass the List</a>";
 }

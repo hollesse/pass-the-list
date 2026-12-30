@@ -39,7 +39,8 @@ Nothing else to do.
 
 ### Nginx
 
-Nothing else to do if your site already runs PHP. Otherwise add this to your server block and adjust the PHP socket:
+Add this to your server block and adjust the PHP socket. If your site already runs PHP, you only need the last rule. It
+keeps others from finding out which version is running. Adjust `pass-the-list` if your folder has a different name:
 
 ```nginx
 index index.php;
@@ -51,7 +52,7 @@ location ~ \.php$ {
     fastcgi_pass unix:/run/php/php-fpm.sock;
 }
 
-location ~ /\.ht {
+location ~ /(\.ht|pass-the-list/versions/) {
     deny all;
 }
 ```
@@ -76,8 +77,9 @@ Copy `config.sample.php` to `config.php` and set:
 3. Then upload everything else and overwrite the files that are already there. Folders have to be merged, not
    replaced: `data` holds your account, your tokens and your lists.
 
-**Going back:** write the name of the previous folder in `versions` into the file `current.txt`. You can delete older
-folders in `versions`, but not the one that `current.txt` names.
+**Going back:** write the name of the previous folder in `versions` into the second line of
+the file `current.php`. You can delete older
+folders in `versions`, but not the one that `current.php` names.
 
 The settings page shows which version is running. The [changelog](CHANGELOG.md) says what is new.
 
@@ -87,7 +89,7 @@ The settings page shows which version is running. The [changelog](CHANGELOG.md) 
 | --- | --- |
 | “Please use HTTPS” or status 403 | Open the address with `https://` in front. |
 | “The data folder is not writable” | Give PHP write access to `data` in the file manager of your hosting or with FTP. |
-| “The file current.txt has to contain …” | Upload the folder `versions` completely and write the name of the folder in it into `current.txt`. |
+| “The second line of current.php has to be …” | Upload the folder `versions` completely and write the name of the folder in it into the second line of `current.php`. |
 | “Too many attempts” | Wait 15 minutes, or delete the files `data/attempts-….php`. If it appears on the first attempt, PHP cannot write to `data`. |
 | Status 401 although the token is correct | Check that the hidden file `.htaccess` has been uploaded (Apache). |
 | Bring! shows no ingredients | The Bring! server must be able to open the page. It cannot reach localhost, home networks or folders with password protection. |

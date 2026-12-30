@@ -118,7 +118,7 @@ Content-Type: application/json
       <h3>Apache</h3>
       <p>Mehr ist nicht nötig.</p>
       <h3>Nginx</h3>
-      <p>Führt deine Seite schon PHP aus, ist nichts weiter nötig. Sonst füge das in deinen Server-Block ein und passe den PHP-Socket an.</p>
+      <p>Füge das in deinen Server-Block ein und passe den PHP-Socket an. Führt deine Seite schon PHP aus, brauchst du nur die letzte Regel. Heißt dein Ordner anders, passe <code>pass-the-list</code> an.</p>
 <pre tabindex="0"><code>index index.php;
 
 location ~ \.php$ {
@@ -128,7 +128,7 @@ location ~ \.php$ {
     fastcgi_pass unix:/run/php/php-fpm.sock;
 }
 
-location ~ /\.ht {
+location ~ /(\.ht|pass-the-list/versions/) {
     deny all;
 }</code></pre>
     </div>

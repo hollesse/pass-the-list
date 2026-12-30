@@ -12,4 +12,4 @@ version=$(sed -n "s/^const VERSION = '\([0-9A-Za-z.-]*\)';$/\1/p" "$root/app/ver
 cp -r "$root/app" "$target"
 rm -f "$target/config.php" "$target"/data/*.php # from trying it out locally
 mv "$target/versions/dev" "$target/versions/$version"
-echo "$version" > "$target/current.txt"
+printf '<?php exit; ?>\n%s\n' "$version" > "$target/current.php"

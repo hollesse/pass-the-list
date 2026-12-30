@@ -30,10 +30,9 @@ function apiPage(): string
         }
     }
     $tokens = pageUrl('tokens');
-    $download = h(pageUrl('api') . '&file=openapi.yaml');
     return <<<HTML
     <p>{$t['apiText']}</p>
-    <div class="actions"><a class="button" href="$download">{$t['download']}</a></div>
+    <div class="actions"><a class="button" href="./?file=openapi.yaml">{$t['download']}</a></div>
     <label class="field">{$t['apiToken']}<input type="password" autocomplete="off" spellcheck="false" placeholder="ptl_…" aria-describedby="token-hint" data-token></label>
     <p class="note" id="token-hint">{$t['apiTokenText']} <a href="$tokens">{$t['create']}</a></p>
     <div class="endpoints">

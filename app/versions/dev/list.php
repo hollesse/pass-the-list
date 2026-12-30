@@ -18,9 +18,9 @@ $base = baseUrl(config('baseUrl'), $_SERVER, 1);
 $info = array_map(h(...), describeList($list, $base));
 $share = shareButton($list['title'], $info['url']);
 $preview = h(preview($list['items']));
-$image = h(assets("$base/") . '/share.png');
+$image = asset(h("$base/"), 'share.png');
 $projectUrl = projectUrl();
-$assets = assets('../');
+[$bag, $script] = [asset('../', 'bag.svg'), asset('../', 'share.js')];
 $brand = brand('../');
 $t = texts();
 $rows = implode("\n", array_map(function (array $item): string {
@@ -44,7 +44,7 @@ sendPage(200, $list['title'], '../', <<<HTML
       <div class="actions"><a class="button primary wide" href="{$info['bringUrl']}">{$t['add']}</a>$share</div>
       <p>{$t['hint']}</p>
     </div>
-    <img class="art wide-only" src="$assets/bag.svg" width="540" height="500" alt="">
+    <img class="art wide-only" src="$bag" width="540" height="500" alt="">
   </div>
 </main>
 <footer class="band leaf">
@@ -60,6 +60,6 @@ HTML, <<<HTML
 <meta property="og:url" content="{$info['url']}">
 <meta property="og:image" content="$image">
 <script type="application/ld+json">$recipe</script>
-<script src="$assets/share.js" defer></script>
+<script src="$script" defer></script>
 
 HTML);

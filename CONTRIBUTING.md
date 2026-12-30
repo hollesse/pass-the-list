@@ -47,10 +47,11 @@ Bring! can only import lists from a public address, not from localhost.
 | Path | Content |
 | --- | --- |
 | `app/` | The application |
-| `app/api/`, `app/lists/`, `app/admin/` | Entry points with one line each. They load the active version through `app/start.php` |
-| `app/versions/dev/` | The program: `api.php`, `list.php` for public pages, `admin.php` |
+| `app/api/`, `app/lists/`, `app/admin/`, `app/assets/` | Entry points with one line each. They load the active version through `app/start.php` |
+| `app/versions/dev/` | The program: `api.php`, `list.php` for public pages, `admin.php`, `asset.php` for styles and pictures |
 | `app/versions/dev/src/functions.php` | Pure functions without side effects, covered by unit tests |
 | `app/versions/dev/src/app.php`, `auth.php` | Storage and JSON, account and tokens |
+| `app/versions/dev/src/assets.php` | Which styles, scripts and pictures are delivered to whom |
 | `app/versions/dev/src/page.php`, `admin.php`, `docs.php` | HTML frame and texts, pages of the admin area, its page “API” |
 | `tools/package.sh` | Puts together what people upload |
 | `tools/ptl-keys`, `keys/` | Seals releases, and the published list of valid keys |
@@ -58,7 +59,7 @@ Bring! can only import lists from a public address, not from localhost.
 | `tests/` | Unit tests, HTTP tests and the test behind real web servers |
 
 The folder is always called `versions/dev` here. Only the package gives it the name of the version, and people can have
-several versions next to each other. `app/current.txt` names the active one. The entry points and `app/start.php` have to work with every version, so avoid changing them.
+several versions next to each other. `app/current.php` names the active one. The entry points and `app/start.php` have to work with every version, so avoid changing them.
 
 Stored files in `app/data` survive updates. If you add a field to them, the code has to cope with files without it. Set the
 default in `readList()`.

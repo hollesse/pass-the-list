@@ -163,7 +163,7 @@ final class ApiTest extends ServerTestCase
         self::assertStringContainsString('<meta property="og:title" content="Groceries">', $page);
         self::assertStringContainsString('<meta property="og:description" content="Milk">', $page);
         self::assertSame(1, preg_match('~og:image" content="([^"]+)"~', $page, $match));
-        self::assertSame(200, $this->call('GET', parse_url($match[1], PHP_URL_PATH), null, null)['status']);
+        self::assertSame(200, $this->call('GET', $this->path(['json' => ['url' => html_entity_decode($match[1])]]), null, null)['status']);
     }
 
     public function testStoredFilesRevealNothing(): void

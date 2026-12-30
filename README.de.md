@@ -36,8 +36,9 @@ Mehr ist nicht nötig.
 
 ### Nginx
 
-Führt deine Seite schon PHP aus, ist nichts weiter nötig. Sonst füge das in deinen Server-Block ein und passe
-den PHP-Socket an:
+Füge das in deinen Server-Block ein und passe den PHP-Socket an. Führt deine Seite schon PHP aus, brauchst du nur die
+letzte Regel. Sie verhindert, dass andere herausfinden, welche Version läuft. Heißt dein Ordner anders, passe
+`pass-the-list` an:
 
 ```nginx
 index index.php;
@@ -49,7 +50,7 @@ location ~ \.php$ {
     fastcgi_pass unix:/run/php/php-fpm.sock;
 }
 
-location ~ /\.ht {
+location ~ /(\.ht|pass-the-list/versions/) {
     deny all;
 }
 ```
@@ -74,8 +75,8 @@ Kopiere `config.sample.php` als `config.php` und trage ein:
 3. Lade danach alles andere hoch und überschreibe vorhandene Dateien. Ordner müssen zusammengeführt werden, nicht
    ersetzt: In `data` liegen dein Konto, deine Tokens und deine Listen.
 
-**Zurück zur vorherigen Version:** Trage den Namen ihres Ordners in `versions` in die Datei `current.txt` ein. Ältere
-Ordner in `versions` kannst du löschen, nur nicht den, der in `current.txt` steht.
+**Zurück zur vorherigen Version:** Trage den Namen ihres Ordners in `versions` in die zweite Zeile der Datei `current.php` ein. Ältere
+Ordner in `versions` kannst du löschen, nur nicht den, der in `current.php` steht.
 
 Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Changelog](CHANGELOG.md) (auf Englisch).
 
@@ -85,7 +86,7 @@ Welche Version läuft, steht in den Einstellungen. Was neu ist, steht im [Change
 | --- | --- |
 | „Bitte HTTPS benutzen“ oder Status 403 | Öffne die Adresse mit `https://` am Anfang. |
 | „Der Ordner data ist nicht beschreibbar“ | Gib PHP Schreibrechte für `data`, im Dateimanager deines Hosters oder per FTP. |
-| „The file current.txt has to contain …“ | Lade den Ordner `versions` vollständig hoch und trage den Namen des Ordners darin in `current.txt` ein. |
+| „The second line of current.php has to be …“ | Lade den Ordner `versions` vollständig hoch und trage den Namen des Ordners darin in die zweite Zeile von `current.php` ein. |
 | „Zu viele Versuche“ | Warte 15 Minuten oder lösche die Dateien `data/attempts-….php`. Erscheint es schon beim ersten Versuch, darf PHP nicht in `data` schreiben. |
 | Status 401 trotz richtigem Token | Prüfe, ob die versteckte Datei `.htaccess` hochgeladen ist (Apache). |
 | Bring! zeigt keine Zutaten | Der Server von Bring! muss die Seite öffnen können. Localhost, Heimnetze und Ordner mit Passwortschutz erreicht er nicht. |

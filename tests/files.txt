@@ -9,22 +9,28 @@
 # token   only with a valid API token
 # none    nobody, the web server refuses the file or shows an empty page
 #
+# Nothing in "versions" can be opened there. For the files in "assets", the word says to whom the application delivers
+# them, see PUBLIC_ASSETS and ADMIN_ASSETS in app/versions/dev/src/assets.php.
+#
 # These files are requested in the tests, also behind Apache and Nginx (tests/servers.sh).
 
 none    app/.htaccess
 login   app/admin/index.php
 token   app/api/lists.php
+public  app/assets/index.php
 none    app/config.sample.php
-public  app/current.txt
+none    app/current.php
 none    app/data/.htaccess
 none    app/data/index.html
 public  app/index.php
 public  app/lists/index.php
 none    app/start.php
+none    app/versions/.htaccess
 none    app/versions/dev/admin.php
 none    app/versions/dev/api.php
-public  app/versions/dev/assets/admin.js
-public  app/versions/dev/assets/api.js
+none    app/versions/dev/asset.php
+login   app/versions/dev/assets/admin.js
+login   app/versions/dev/assets/api.js
 public  app/versions/dev/assets/bag.svg
 public  app/versions/dev/assets/ds.css
 public  app/versions/dev/assets/flag-de.svg
@@ -33,13 +39,12 @@ public  app/versions/dev/assets/logo.svg
 public  app/versions/dev/assets/share.js
 public  app/versions/dev/assets/share.png
 none    app/versions/dev/list.php
-none    app/versions/dev/src/.htaccess
 none    app/versions/dev/src/admin.php
 none    app/versions/dev/src/app.php
+none    app/versions/dev/src/assets.php
 none    app/versions/dev/src/auth.php
 none    app/versions/dev/src/docs.php
 none    app/versions/dev/src/functions.php
-none    app/versions/dev/src/index.html
 none    app/versions/dev/src/openapi.php
 none    app/versions/dev/src/page.php
 

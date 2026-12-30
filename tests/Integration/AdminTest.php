@@ -250,7 +250,7 @@ final class AdminTest extends ServerTestCase
     {
         $secret = 'schema.org recipe';
         $yaml = file_get_contents(dirname(__DIR__, 2) . '/openapi.yaml');
-        $pages = ['/admin/?page=api', '/admin/?page=api&file=openapi.yaml', '/versions/dev/src/openapi.php', '/versions/dev/src/docs.php'];
+        $pages = ['/admin/?page=api', '/admin/?file=openapi.yaml', '/versions/dev/src/openapi.php', '/versions/dev/src/docs.php'];
         foreach ($pages as $page) {
             self::assertStringNotContainsString($secret, $this->call('GET', $page)['body']);
         }
@@ -265,10 +265,11 @@ final class AdminTest extends ServerTestCase
         self::assertStringContainsString("connect-src 'self'", implode("\n", $page['headers']));
         self::assertStringNotContainsString('connect-src', implode("\n", $this->open('lists')['headers']));
 
-        $file = $this->open('api&file=openapi.yaml');
+        $file = $this->open('&file=openapi.yaml');
         self::assertSame($yaml, $file['body']);
         self::assertContains('Content-Type: application/yaml; charset=utf-8', $file['headers']);
-        self::assertSame(200, $this->open('api&file=other')['status']);
+        self::assertSame(404, $this->open('&file=share.js')['status']);
+        self::assertSame(404, $this->open('&file[]=admin.js')['status']);
     }
 
     #[DataProvider('badTokens')]

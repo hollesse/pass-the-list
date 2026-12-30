@@ -23,7 +23,7 @@ final class FilesTest extends ServerTestCase
         $folder = self::$dir . '/release';
         exec(escapeshellarg(self::root() . '/tools/package.sh') . ' ' . escapeshellarg($folder), $output, $status);
         self::assertSame(0, $status);
-        $version = trim(file_get_contents("$folder/current.txt"));
+        $version = trim(file("$folder/current.php")[1]);
         $files = [];
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS)) as $file) {
             $files[] = 'app/' . str_replace("versions/$version/", 'versions/dev/', substr($file->getPathname(), strlen($folder) + 1));
@@ -45,12 +45,15 @@ final class FilesTest extends ServerTestCase
     {
         $token = $this->storeToken(null);
         $path = substr($file, 3);
+        self::assertFileExists(self::$dir . $path);
+        if (str_contains($file, '/assets/')) {
+            $path = ($access === 'login' ? '/admin/' : '/assets/') . '?file=' . ($file === 'app/assets/index.php' ? 'ds.css' : basename($file));
+        }
         if ($file === 'app/lists/index.php') {
             $list = $this->call('POST', '/api/lists.php', ['title' => 'x', 'items' => [['name' => 'x']]], "Bearer $token");
             $path .= "?id={$list['json']['id']}";
         }
         $cookie = $this->signUp();
-        self::assertFileExists(self::$dir . substr($file, 3));
 
         $anybody = $this->call('GET', $path);
         $signedIn = $this->call('GET', $path, headers: ["Cookie: $cookie"]);
@@ -60,14 +63,14 @@ final class FilesTest extends ServerTestCase
             'public' => self::assertTrue($anybody['status'] < 400 && !str_contains($anybody['body'], 'name="password"')),
             'none' => self::assertSame(['', '', ''], [$anybody['body'], $signedIn['body'], $app['body']]),
             'token' => self::assertSame([401, 401, 200], [$anybody['status'], $signedIn['status'], $app['status']]),
-            'login' => self::assertSame([false, true, false], array_map(
-                fn ($answer) => str_contains($answer['body'], 'value="sign-out"'),
-                [$anybody, $signedIn, $app],
-            )),
+            'login' => self::assertSame([true, false, true, 200], [
+                ...array_map(fn ($answer) => str_contains($answer['body'], 'name="password"'), [$anybody, $signedIn, $app]),
+                $signedIn['status'],
+            ]),
         };
     }
 
-    /** The server of PHP does not know .htaccess files, and "data" is empty here. tests/servers.sh requests these files. */
+    /** The server of PHP does not follow .htaccess files, and "data" is empty here. tests/servers.sh requests these files. */
     public static function requests(): array
     {
         $requests = [];

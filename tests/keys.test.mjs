@@ -166,7 +166,7 @@ test('seals a version', async () => {
   release(firstSeal);
   const update = readFileSync(join(dir, 'sealed/update.txt'), 'utf8');
   assert.match(update, /^pass-the-list update 1\nversion 1\.0\.0\ncommit [0-9a-f]{40}\n/);
-  assert.equal(update.match(/^entry /gm).length, 4);
+  assert.equal(update.match(/^entry /gm).length, 5);
   assert.equal(update.match(/^file /gm).length, git('ls-files', 'app/versions/dev').split('\n').length);
   assert.match(await check('mac'), /Key list 1: genuine\n.*: valid\nv1\.0\.0: genuine\n/);
   refused(await run('mac', [['Your choice', '1']]), /already exists/);

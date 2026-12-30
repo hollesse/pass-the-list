@@ -9,7 +9,7 @@ php=pass-the-list-php-$$
 trap 'docker rm -f "$web" "$php" >/dev/null 2>&1 || true; docker network rm "$web" >/dev/null 2>&1 || true; rm -rf "$dir"' EXIT
 
 "$root/tools/package.sh" "$dir/pass-the-list"
-version=versions/$(cat "$dir/pass-the-list/current.txt")
+version=versions/$(sed -n 2p "$dir/pass-the-list/current.php")
 chmod -R a+rX "$dir"
 chmod a+rwx "$dir/pass-the-list/data"
 
@@ -76,7 +76,7 @@ hidden 'program files reveal nothing' "$base/$version/src/app.php" php
 equal 'pages of a version cannot be opened directly' 404 "$(status "$base/$version/admin.php")"
 hidden 'admin page needs the session' "$base/admin/" Groceries
 equal 'admin page shows the list' 1 "$(browser "$base/admin/" | grep -cF '>Groceries</a></h3>')"
-equal 'style sheet is delivered' 200 "$(status "$base/$version/assets/ds.css")"
+equal 'style sheet is delivered' 200 "$(status "$base/assets/?file=ds.css")"
 
 # Every file of the release, as tests/files.txt says. A page that needs a list or a session gets one.
 while read -r access file; do
@@ -85,6 +85,17 @@ while read -r access file; do
   path=${path/versions\/dev/$version}
   [ -f "$dir/pass-the-list/$path" ] || fail "$file is missing"
   [ "$file" != app/lists/index.php ] || path="lists/index.php?id=${url##*=}"
+  [ "$file" != app/assets/index.php ] || path='assets/index.php?file=ds.css'
+  case "$file" in
+    app/versions/*)
+      code=$(curl -s -o "$dir/body" -w '%{http_code}' "$base/$path")
+      case "$code" in 403 | 404) ;; *) [ ! -s "$dir/body" ] || fail "$file can be opened in its folder ($code)" ;; esac
+      ;;
+  esac
+  case "$access $file" in
+    'login app/versions/dev/assets/'*) path="admin/?file=${file##*/}" ;;
+    'public app/versions/dev/assets/'*) path="assets/?file=${file##*/}" ;;
+  esac
   code=$(curl -s -o "$dir/body" -w '%{http_code}' "$base/$path")
   case "$access" in
     none) case "$code" in 403 | 404) ;; *) [ ! -s "$dir/body" ] || fail "$file can be opened ($code)" ;; esac ;;
@@ -93,8 +104,9 @@ while read -r access file; do
       if grep -qF 'name="password"' "$dir/body"; then fail "$file asks to sign in"; fi
       ;;
     login)
-      grep -qF 'name="password"' "$dir/body" && ! grep -qF 'value="sign-out"' "$dir/body" || fail "$file does not ask to sign in"
-      browser "$base/$path" | grep -qF 'value="sign-out"' || fail "$file does not work after signing in"
+      grep -qF 'name="password"' "$dir/body" || fail "$file does not ask to sign in"
+      [ "$(browser -o "$dir/body" -w '%{http_code}' "$base/$path")" = 200 ] && ! grep -qF 'name="password"' "$dir/body" ||
+        fail "$file does not work after signing in"
       ;;
     token)
       [ "$code" = 401 ] && [ "$(status -b "$dir/cookies" "$base/$path")" = 401 ] || fail "$file does not need a token"

@@ -39,8 +39,8 @@ if ($isPost) {
     }
     act($session);
 }
-if (page() === 'api' && ($_GET['file'] ?? null) === 'openapi.yaml') {
-    sendOpenApi();
+if (isset($_GET['file'])) {
+    $_GET['file'] === 'openapi.yaml' ? sendOpenApi() : sendAsset($_GET['file'], ADMIN_ASSETS);
 }
 if (page() === 'edit') {
     showEditor($session);

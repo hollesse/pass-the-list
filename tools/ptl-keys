@@ -133,7 +133,7 @@ update_file() { # commit; prints the file
   matches "$commit" '[0-9a-f]{40}' || return 1
   version=$(version_of "$commit") || return 1
   printf 'pass-the-list update 1\nversion %s\ncommit %s\n' "$version" "$commit"
-  git ls-tree -r "$commit" -- app/versions/dev app/start.php app/admin/index.php app/api/lists.php app/lists/index.php > "$TMP/tree" || return 1
+  git ls-tree -r "$commit" -- app/versions/dev app/start.php app/admin/index.php app/api/lists.php app/assets/index.php app/lists/index.php > "$TMP/tree" || return 1
   while read -r mode type hash path; do
     if [ "$type" != blob ] || ! matches "$mode" '100(644|755)' || ! matches "$path" '[A-Za-z0-9._/-]+'; then
       echo "Unexpected file: $path" >&2
@@ -145,7 +145,7 @@ update_file() { # commit; prints the file
       *) printf 'entry %s %s\n' "$sum" "${path#app/}"; entries=$((entries + 1)) ;;
     esac
   done < "$TMP/tree"
-  [ $entries = 4 ]
+  [ $entries = 5 ]
 }
 
 version_of() { # commit
