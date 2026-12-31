@@ -297,7 +297,9 @@ function settingsPage(string $hidden, array $update): string
     $t = texts();
     $version = sprintf($t['version'], VERSION);
     $updates = mayUpdate() ? updateSection($hidden, $update) : '';
+    $missing = missingEntries() ? "<p class=\"message\" role=\"alert\">{$t['updateEntries']}</p>" : '';
     return <<<HTML
+    $missing
     $updates
     <h2>{$t['switchOff']}</h2>
     <p>{$t['switchOffText']}</p>

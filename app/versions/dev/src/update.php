@@ -7,6 +7,7 @@ declare(strict_types=1);
 // 1. prepareUpdate() puts the new version next to the running one.
 // 2. The browser opens it with the address of a trial, start.php loads it only for that. passTrial() runs in the new version.
 // 3. finishUpdate() switches, or deletes the new version if the trial has failed.
+// 4. The admin page of the new version calls placeEntries(), which updates the files outside of the folder "versions".
 
 const KEYS_URL = 'https://raw.githubusercontent.com/hollesse/pass-the-list/main/keys/';
 const RELEASES_URL = 'https://github.com/hollesse/pass-the-list/releases/';
@@ -69,12 +70,6 @@ function findUpdate(): ?array
     if (version_compare(PHP_VERSION, $update['php'], '<')) {
         throw new UpdateProblem('updatePhp', $update['php']);
     }
-    foreach ($update['entries'] as $path => $hash) {
-        // FTP programs may change the line endings.
-        if (hash('sha384', str_replace("\r\n", "\n", (string) @file_get_contents(ROOT . "/$path"))) !== $hash) {
-            throw new UpdateProblem('updateFtp', $update['version']);
-        }
-    }
     return $update;
 }
 
@@ -98,6 +93,12 @@ function prepareUpdate(string $version): string
             throw new UpdateProblem('updateOffline');
         }
         unpackUpdate($zip, $folder, $update);
+        foreach (changedEntries($folder) as $path => $content) {
+            $parent = dirname(ROOT . "/$path");
+            if (!is_writable(is_dir($parent) ? $parent : ROOT)) {
+                throw new UpdateProblem('updateFtp', $version);
+            }
+        }
         $target = versionFolder($version);
         deleteFolder($target);
         if (!rename($folder, $target)) {
@@ -152,6 +153,75 @@ function finishUpdate(bool $works): string
     }
     fclose($lock);
     return $version;
+}
+
+// --- Files outside of the folder "versions" ---
+
+/**
+ * Those that are missing or different, with their right content.
+ *
+ * @return array<string, string>
+ */
+function changedEntries(string $folder): array
+{
+    return array_filter(
+        require "$folder/src/entries.php",
+        // FTP programs may change the line endings.
+        fn ($content, $path) => str_replace("\r\n", "\n", (string) @file_get_contents(ROOT . "/$path")) !== $content,
+        ARRAY_FILTER_USE_BOTH,
+    );
+}
+
+/** What is missing for this version. Empty during a trial and in the repository, where the folder is called "dev". */
+function missingEntries(): array
+{
+    $active = trim((string) (@file(ROOT . '/current.php')[1] ?? ''));
+    return $active === VERSION && basename(dirname(__DIR__)) === VERSION ? changedEntries(dirname(__DIR__)) : [];
+}
+
+/** Puts them in place, all or none. The settings page tells if that is not possible. */
+function placeEntries(): void
+{
+    if (!missingEntries()) {
+        return;
+    }
+    try {
+        $lock = lockUpdate();
+    } catch (UpdateProblem) {
+        return; // the next request tries again
+    }
+    $before = [];
+    foreach (missingEntries() as $path => $content) {
+        $old = @file_get_contents(ROOT . "/$path");
+        if (!placeEntry($path, $content)) {
+            error_log("pass-the-list: update: cannot write $path");
+            foreach ($before as $done => $previous) {
+                $previous === false ? @unlink(ROOT . "/$done") : placeEntry($done, $previous);
+            }
+            break;
+        }
+        $before[$path] = $old;
+    }
+    fclose($lock);
+}
+
+function placeEntry(string $path, string $content): bool
+{
+    $file = ROOT . "/$path";
+    $folder = dirname($file);
+    if (!is_dir($folder) && !(@mkdir($folder, 0777, true) && copyRights(ROOT . '/admin', $folder))) {
+        return false;
+    }
+    $new = "$folder/new-" . basename($file);
+    $done = @file_put_contents($new, $content) === strlen($content)
+        && copyRights(is_file($file) ? $file : ROOT . '/admin/index.php', $new)
+        && @rename($new, $file);
+    if (!$done) {
+        @unlink($new);
+    } elseif (function_exists('opcache_invalidate')) {
+        @opcache_invalidate($file, true);
+    }
+    return $done;
 }
 
 // --- What is signed ---
@@ -209,7 +279,11 @@ function readKeyList(string $text): ?array
     return $isRevoked ? null : ['number' => (int) $match[1], 'key' => $match[2], 'genuine' => $genuine[1]];
 }
 
-/** @return ?array{version: string, php: string, files: array<string, string>, entries: array<string, string>} */
+/**
+ * The lines with "entry" are only for versions up to 0.1.0-alpha.6, which cannot replace these files.
+ *
+ * @return ?array{version: string, php: string, files: array<string, string>}
+ */
 function readUpdate(string $text): ?array
 {
     $pattern = '/^pass-the-list update 1\nversion (' . VERSION_PATTERN . ')\ncommit [0-9a-f]{40}\nphp (\d+\.\d+)\n'
@@ -217,15 +291,17 @@ function readUpdate(string $text): ?array
     if (preg_match($pattern, $text, $match) !== 1) {
         return null;
     }
-    $paths = ['file' => [], 'entry' => []];
+    $files = [];
     foreach (explode("\n", trim($match[3])) as $line) {
         [$kind, $hash, $path] = explode(' ', $line);
         if (array_intersect(['', '.', '..'], explode('/', $path))) {
             return null;
         }
-        $paths[$kind][$path] = $hash;
+        if ($kind === 'file') {
+            $files[$path] = $hash;
+        }
     }
-    return ['version' => $match[1], 'php' => $match[2], 'files' => $paths['file'], 'entries' => $paths['entry']];
+    return ['version' => $match[1], 'php' => $match[2], 'files' => $files];
 }
 
 /** Compares versions as defined by Semantic Versioning, so 1.0.0-alpha.10 is newer than 1.0.0-alpha.9 and older than 1.0.0. */

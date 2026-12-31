@@ -349,7 +349,7 @@ test('installs an update and refuses one that does not work', async () => {
       contents[path] = path === 'src/app.php' ? Buffer.from(String(content).replace(/VERSION = '.*'/, `VERSION = '${version}'`)) : content;
       if (change[path]) contents[path] = Buffer.from(change[path]);
     }
-    const entries = ['start.php', 'admin/index.php', 'api/lists.php', 'api/recipes.php', 'assets/index.php', 'lists/index.php', 'recipes/index.php'];
+    const entries = ['start.php', 'admin/index.php', 'api/lists.php', 'assets/index.php', 'lists/index.php'];
     const text = `pass-the-list update 1\nversion ${version}\ncommit ${'0'.repeat(40)}\nphp 8.1\n${
       Object.entries(contents).map(([path, content]) => `file ${hash(content)} ${path}\n`).join('')}${
       entries.map((path) => `entry ${hash(readFileSync(join(dir, path)))} ${path}\n`).join('')}`;

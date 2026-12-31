@@ -12,6 +12,7 @@
     },
     "scripts": {
         "openapi": "php tools/openapi.php",
+        "entries": "php tools/entries.php",
         "test": "phpunit",
         "test:unit": "phpunit --testsuite unit"
     },

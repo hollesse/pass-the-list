@@ -2,6 +2,11 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 0.1.0-alpha.7 (2026-12-31)
+
+- Updates from the settings page now also replace the files outside of the folder `versions`, such as the ones for the recipes. You can install this version with a click from 0.1.0-alpha.4 on, and skip 0.1.0-alpha.6
+- `.htaccess`, `config.php` and everything in `data` still stay as they are
+
 ## 0.1.0-alpha.6 (2026-12-31)
 
 - Recipes, separate from lists: with servings, cooking time, ingredients, steps and a picture. They have their own page in the admin area, with a search, and their own API `api/recipes.php`. Recipes stay until you delete them

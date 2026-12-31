@@ -44,6 +44,8 @@ if ($isPost) {
 }
 if (isset($_GET['trial'])) {
     passTrial();
+} elseif (mayUpdate()) {
+    placeEntries();
 }
 if (isset($_GET['file'])) {
     $_GET['file'] === 'openapi.yaml' ? sendOpenApi() : sendAsset($_GET['file'], ADMIN_ASSETS);

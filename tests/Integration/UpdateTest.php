@@ -46,7 +46,13 @@ final class UpdateTest extends ServerTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        chmod(self::$dir . '/versions', 0700);
+        foreach (['versions', 'api'] as $folder) {
+            chmod(self::$dir . "/$folder", 0700);
+        }
+        foreach (self::entries() as $path => $content) {
+            @mkdir(dirname(self::$dir . "/$path"));
+            file_put_contents(self::$dir . "/$path", $content);
+        }
         foreach ([self::$dir . '/versions', self::$hub] as $folder) {
             foreach (glob("$folder/*") as $old) {
                 is_dir($old) ? self::delete($old) : unlink($old);
@@ -401,20 +407,92 @@ final class UpdateTest extends ServerTestCase
         self::assertStringContainsString('lacks PHP extensions for updates: missing.', $this->step('search-update')['body']);
     }
 
-    public function testNeedsFtpIfTheEntryPointsChange(): void
+    public function testAnUpdateBringsTheFilesOutsideOfItsFolder(): void
     {
-        $start = file_get_contents(self::$dir . '/start.php');
         $this->publish('1.1.0');
-        try {
-            file_put_contents(self::$dir . '/start.php', str_replace("\n", "\r\n", $start));
-            self::assertStringContainsString('is available.', $this->step('search-update')['body'], 'Line endings do not count');
-            file_put_contents(self::$dir . '/start.php', "$start\n// older");
-            self::assertStringContainsString('Please install it by FTP', $this->step('search-update')['body']);
-            self::assertStringContainsString('Please install it by FTP', $this->step('install-update', ['version' => '1.1.0'])['body']);
-        } finally {
-            file_put_contents(self::$dir . '/start.php', $start);
-        }
+        self::change(self::$dir . '/versions/1.0.0/admin.php', ['placeEntries();' => '']); // older versions do not have it
+        $this->changeEntries();
+        $htaccess = file_get_contents(self::$dir . '/.htaccess');
+        file_put_contents(self::$dir . '/.htaccess', "$htaccess# of the web hosting\n");
+        chmod(self::$dir . '/admin', 0755);
+        chmod(self::$dir . '/admin/index.php', 0644);
+
+        $secret = $this->install('1.1.0');
+        $this->open("/admin/?page=settings&trial=$secret");
+        self::assertFileDoesNotExist(self::$dir . '/api/recipes.php', 'not during the trial');
+        $this->oldPages($secret);
+        self::assertSame('1.1.0', $this->active());
+        $page = $this->open('/admin/?page=settings&message=updated&');
+
+        self::assertStringContainsString('Version 1.1.0', $page);
+        self::assertStringNotContainsString('role="alert"', $page);
+        self::assertSame([], $this->differentEntries());
+        self::assertSame(401, $this->call('GET', '/api/recipes.php')['status']);
+        self::assertSame(404, $this->call('GET', '/recipes/')['status']);
+        clearstatcache();
+        self::assertSame([0755, 0644], [fileperms(self::$dir . '/recipes') & 0777, fileperms(self::$dir . '/recipes/index.php') & 0777]);
+        self::assertStringContainsString('# of the web hosting', file_get_contents(self::$dir . '/.htaccess'));
+        file_put_contents(self::$dir . '/.htaccess', $htaccess);
+    }
+
+    public function testLineEndingsOfFtpProgramsDoNotCount(): void
+    {
+        $file = self::$dir . '/start.php';
+        $content = str_replace("\n", "\r\n", file_get_contents($file));
+        file_put_contents($file, $content);
+
+        $this->open('/admin/?page=settings&');
+
+        self::assertStringEqualsFile($file, $content);
+    }
+
+    public function testNeedsFtpIfAFolderIsNotWritable(): void
+    {
+        $this->publish('1.1.0');
+        unlink(self::$dir . '/api/recipes.php');
+        $this->lockFolder('api');
+        $answer = $this->step('install-update', ['version' => '1.1.0'])['body'];
+
+        self::assertStringContainsString('Please install it by FTP', $answer);
         $this->assertNothingChanged();
+    }
+
+    public function testReplacesAllFilesOrNone(): void
+    {
+        $this->changeEntries();
+        $this->lockFolder('api');
+        $start = file_get_contents(self::$dir . '/start.php');
+
+        $page = $this->open('/admin/?page=settings&');
+
+        self::assertStringContainsString('Please upload the whole version by FTP', $page);
+        self::assertStringEqualsFile(self::$dir . '/start.php', $start);
+        self::assertContains('recipes/index.php', $this->differentEntries());
+        self::assertSame([], glob(self::$dir . '/{,*/}new-*', GLOB_BRACE));
+
+        chmod(self::$dir . '/api', 0700);
+        self::assertStringNotContainsString('by FTP', $this->open('/admin/?page=settings&'), 'tries again');
+        self::assertSame([], $this->differentEntries());
+    }
+
+    public function testLeavesTheFilesAloneIfUpdatesAreSwitchedOff(): void
+    {
+        $this->changeEntries();
+        $different = $this->differentEntries();
+        file_put_contents(self::$dir . '/config.php', "<?php return ['updates' => false];");
+
+        self::assertStringContainsString('Please upload the whole version by FTP', $this->open('/admin/?page=settings&'));
+        self::assertSame($different, $this->differentEntries());
+    }
+
+    public function testOnlyReplacesFilesAfterSigningIn(): void
+    {
+        $this->changeEntries();
+        $different = $this->differentEntries();
+
+        $this->call('GET', '/admin/?page=settings');
+
+        self::assertSame($different, $this->differentEntries());
     }
 
     public function testExplainsThatGitHubDoesNotAnswer(): void
@@ -543,6 +621,45 @@ final class UpdateTest extends ServerTestCase
         return $this->step('finish-update', ['works' => $works ? 'yes' : 'no']);
     }
 
+    /** Like a version from before the recipes, which does not know their pages. */
+    private function oldPages(string $secret): void
+    {
+        foreach (preg_grep('/recipes/', self::PAGES, PREG_GREP_INVERT) as $page) {
+            self::assertLessThan(500, $this->call('GET', "{$page}trial=$secret", headers: ["Cookie: $this->cookie"])['status']);
+        }
+        $this->step('finish-update', ['works' => 'yes']);
+    }
+
+    // --- Files outside of the versions ---
+
+    /** @return array<string, string> */
+    private static function entries(): array
+    {
+        return require dirname(__DIR__, 2) . '/app/versions/dev/src/entries.php';
+    }
+
+    /** As if an older version had been installed. */
+    private function changeEntries(): void
+    {
+        unlink(self::$dir . '/api/recipes.php');
+        self::delete(self::$dir . '/recipes');
+        file_put_contents(self::$dir . '/start.php', "\n// older\n", FILE_APPEND);
+    }
+
+    /** @return list<string> */
+    private function differentEntries(): array
+    {
+        return array_keys(array_filter(self::entries(), fn ($content, $path) => @file_get_contents(self::$dir . "/$path") !== $content, ARRAY_FILTER_USE_BOTH));
+    }
+
+    private function lockFolder(string $name): void
+    {
+        chmod(self::$dir . "/$name", 0500);
+        if (is_writable(self::$dir . "/$name")) {
+            self::markTestSkipped('root may write everywhere.');
+        }
+    }
+
     // --- Files of the application ---
 
     private function runVersion(string $version): void
@@ -597,7 +714,7 @@ final class UpdateTest extends ServerTestCase
             $text .= 'file ' . hash('sha384', $content) . " $path\n";
         }
         $zip->close();
-        foreach (['start.php', 'admin/index.php', 'api/lists.php', 'api/recipes.php', 'assets/index.php', 'lists/index.php', 'recipes/index.php'] as $path) {
+        foreach (['start.php', 'admin/index.php', 'api/lists.php', 'assets/index.php', 'lists/index.php'] as $path) {
             $text .= 'entry ' . hash_file('sha384', dirname(__DIR__, 2) . "/app/$path") . " $path\n";
         }
         $text = strtr($text, $change);

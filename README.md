@@ -94,13 +94,13 @@ visitors still see the old one. If something fails, the old version keeps runnin
 `1.1.0-alpha.1`, you are offered previews too.
 
 PHP needs the extensions `curl`, `openssl` and `zip` for this, and has to be able to write to the folder of the application. If
-something is missing, the page tells you, and you can update by FTP.
+something is missing, the page tells you, and you can update by FTP. Updates never change `config.php`, `.htaccess` and your files in `data`.
 
 To switch these updates off, copy `config.sample.php` to `config.php` and set `'updates' => false`.
 
 #### By FTP
 
-This always works. Some updates need it, the settings page tells you then.
+This always works. You need it if PHP may not write to the folders on your web hosting, the settings page tells you then.
 
 1. Download `pass-the-list-v….zip` from the [release](https://github.com/hollesse/pass-the-list/releases) and unpack it.
 2. Make a copy of the folder `data` on your web hosting and, if you have one, of `config.php`.

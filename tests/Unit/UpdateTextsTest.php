@@ -23,7 +23,6 @@ final class UpdateTextsTest extends TestCase
 
         self::assertSame(['1.2.0', '8.1'], [$update['version'], $update['php']]);
         self::assertSame(['src/app.php' => str_repeat('a', 96)], $update['files']);
-        self::assertSame(['start.php' => str_repeat('b', 96)], $update['entries']);
     }
 
     #[DataProvider('wrongPaths')]

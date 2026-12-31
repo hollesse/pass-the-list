@@ -50,6 +50,7 @@ none    app/versions/dev/src/app.php
 none    app/versions/dev/src/assets.php
 none    app/versions/dev/src/auth.php
 none    app/versions/dev/src/docs.php
+none    app/versions/dev/src/entries.php
 none    app/versions/dev/src/functions.php
 none    app/versions/dev/src/openapi.php
 none    app/versions/dev/src/page.php
@@ -101,6 +102,7 @@ repo    tests/editor.test.mjs
 repo    tests/files.txt
 repo    tests/keys.test.mjs
 repo    tests/servers.sh
+repo    tools/entries.php
 repo    tools/install-ptl-keys
 repo    tools/openapi.php
 repo    tools/package.sh

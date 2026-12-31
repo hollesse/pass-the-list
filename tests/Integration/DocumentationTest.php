@@ -67,6 +67,20 @@ final class DocumentationTest extends TestCase
         unlink($file);
     }
 
+    public function testAnUpdateContainsTheFilesOutsideOfItsFolder(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $file = tempnam(sys_get_temp_dir(), 'entries');
+        exec(escapeshellarg(PHP_BINARY) . " $root/tools/entries.php " . escapeshellarg($file));
+
+        self::assertFileEquals($file, "$root/app/versions/dev/src/entries.php", 'Run "composer entries".');
+        self::assertSame(
+            ['start.php', 'admin/index.php', 'api/lists.php', 'api/recipes.php', 'assets/index.php', 'config.sample.php', 'index.php', 'lists/index.php', 'recipes/index.php'],
+            array_keys(require $file),
+        );
+        unlink($file);
+    }
+
     public static function sharedFiles(): array
     {
         return [['ds.css'], ['logo.svg'], ['bag.svg'], ['flag-en.svg'], ['flag-de.svg']];

@@ -92,13 +92,13 @@ Besucher noch die alte sehen. Klappt etwas nicht, läuft die alte Version weiter
 `1.1.0-alpha.1`, werden dir auch Vorabversionen angeboten.
 
 PHP braucht dafür die Erweiterungen `curl`, `openssl` und `zip` und Schreibrechte im Ordner der Anwendung. Fehlt etwas, steht es auf
-der Seite, und du kannst per FTP aktualisieren.
+der Seite, und du kannst per FTP aktualisieren. `config.php`, `.htaccess` und deine Dateien in `data` ändern Updates nie.
 
 Zum Abschalten dieser Updates kopierst du `config.sample.php` als `config.php` und setzt `'updates' => false`.
 
 #### Per FTP
 
-Das geht immer. Manche Updates brauchen diesen Weg, dann steht es in den Einstellungen.
+Das geht immer. Du brauchst es, wenn PHP auf deinem Webspace nicht in die Ordner schreiben darf, dann steht es in den Einstellungen.
 
 1. Lade `pass-the-list-v….zip` aus dem [Release](https://github.com/hollesse/pass-the-list/releases) herunter und entpacke die Datei.
 2. Sichere den Ordner `data` von deinem Webspace und, falls vorhanden, `config.php`.

@@ -53,6 +53,7 @@ Bring! can only import lists from a public address, not from localhost.
 | `app/versions/dev/src/app.php`, `auth.php` | Storage and JSON, account and tokens |
 | `app/versions/dev/src/assets.php` | Which styles, scripts and pictures are delivered to whom |
 | `app/versions/dev/src/update.php` | Updates from the settings page: checks signatures, installs and tries out a new version |
+| `app/versions/dev/src/entries.php` | Copies of the files outside of `versions`, created with `composer entries` |
 | `app/versions/dev/src/api.php` | What the APIs for lists and recipes share |
 | `app/versions/dev/src/page.php`, `recipe.php` | HTML frame and texts, how a recipe looks |
 | `app/versions/dev/src/admin.php`, `admin-recipes.php`, `docs.php` | Pages of the admin area, its pages for recipes, its page “API” |
@@ -69,8 +70,12 @@ default in `readList()` or `readRecipe()`. The previous version must be able to 
 while the new one is being tried out. So never rename or remove a field that it needs.
 
 An update runs in the old version until the browser has opened the new one with the address `?trial=…`. Keep `passTrial()`,
-otherwise the versions before yours cannot install it. A change to `app/start.php` or an entry point means that everybody
-has to install that version by FTP.
+otherwise the versions before yours cannot install it.
+
+After switching, the admin page of the new version puts the files outside of `versions` in place. They are stored in
+`src/entries.php`: run `composer entries` after changing one of them. The first request still uses the old files, so they
+have to be able to load the new version. Versions up to 0.1.0-alpha.6 refuse an update if one of the five files that
+`tools/ptl-keys` lists as “entry” has changed. People with such a version would have to update by FTP then.
 
 ## Pull requests
 
@@ -87,7 +92,7 @@ has to install that version by FTP.
 Every release is sealed with a key that is not on GitHub. Only the maintainer can do this:
 
 1. Set the new version in `app/versions/dev/src/app.php` and `openapi.yaml`, change “Unreleased” in `CHANGELOG.md` to a
-   heading such as `## 1.0.0 (2027-01-31)`, run `composer openapi` and push to `main`.
+   heading such as `## 1.0.0 (2027-01-31)`, run `composer openapi` and `composer entries`, and push to `main`.
 2. Start `ptl-keys` and choose “Seal a version”. It shows all changes since the last sealed version and prints a line.
 3. Paste the line into the workflow “Release”, or let `ptl-keys` start it if the GitHub CLI `gh` is signed in. The workflow checks the seal, runs the tests, creates the tag and publishes the
    release with the ZIP file.

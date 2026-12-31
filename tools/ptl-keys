@@ -128,9 +128,10 @@ fingerprint() { printf '%s' "$1" | decode | checksum; } # public key
 
 # --- The files that are signed ----------------------------------------------------------------------------------------
 
-# The description of a release: the checksum of every file. "entry" files are not replaced by updates.
+# The description of a release: the checksum of every file. Versions up to 0.1.0-alpha.6 only install an update if the
+# "entry" files are the same as theirs. Newer ones take the files outside of "versions" from src/entries.php.
 update_file() { # commit; prints the file
-  local commit=$1 version php path mode type hash sum entries=0
+  local commit=$1 version php path mode type hash sum entries=0 recipes='app/api/recipes.php app/recipes/index.php'
   matches "$commit" '[0-9a-f]{40}' || return 1
   version=$(version_of "$commit") || return 1
   printf 'pass-the-list update 1\nversion %s\ncommit %s\n' "$version" "$commit"
@@ -139,7 +140,9 @@ update_file() { # commit; prints the file
     matches "$php" '[0-9]+\.[0-9]+' || return 1
     printf 'php %s\n' "$php"
   fi
-  git ls-tree -r "$commit" -- app/versions/dev app/start.php app/admin/index.php app/api/lists.php app/api/recipes.php app/assets/index.php app/lists/index.php app/recipes/index.php > "$TMP/tree" || return 1
+  if git cat-file -e "$commit:app/versions/dev/src/entries.php" 2>/dev/null; then recipes=; fi
+  # shellcheck disable=SC2086 # two files, or none
+  git ls-tree -r "$commit" -- app/versions/dev app/start.php app/admin/index.php app/api/lists.php app/assets/index.php app/lists/index.php $recipes > "$TMP/tree" || return 1
   while read -r mode type hash path; do
     if [ "$type" != blob ] || ! matches "$mode" '100(644|755)' || ! matches "$path" '[A-Za-z0-9._/-]+'; then
       echo "Unexpected file: $path" >&2
@@ -151,7 +154,7 @@ update_file() { # commit; prints the file
       *) printf 'entry %s %s\n' "$sum" "${path#app/}"; entries=$((entries + 1)) ;;
     esac
   done < "$TMP/tree"
-  [ $entries = 7 ] || [ $entries = 5 ] # versions before the recipes have two less
+  [ $entries = 5 ] || { [ -n "$recipes" ] && [ $entries = 7 ]; } # only 0.1.0-alpha.6 has seven
 }
 
 version_of() { # commit
