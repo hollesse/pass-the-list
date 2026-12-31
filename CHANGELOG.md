@@ -2,7 +2,7 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.1.0-alpha.6 (2026-12-31)
 
 - Recipes, separate from lists: with servings, cooking time, ingredients, steps and a picture. They have their own page in the admin area, with a search, and their own API `api/recipes.php`. Recipes stay until you delete them
 - You turn the link of a recipe on and off. A private recipe can be added to Bring! too, Bring! may read it for 5 minutes then

@@ -10,7 +10,7 @@ if (!defined('ROOT')) {
 }
 
 // The release workflow checks that the tag has the same version.
-const VERSION = '0.1.0-alpha.5';
+const VERSION = '0.1.0-alpha.6';
 
 require __DIR__ . '/functions.php';
 require __DIR__ . '/auth.php';
